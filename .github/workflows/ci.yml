@@ -37,9 +37,9 @@ jobs:
         # toolchains test every module except that version-specific example.
         include:
           - go-version: "1.24.x"
-            skip-modules: ./examples/mapper-example-go127
+            skip-modules: "./examples/mapper-example-go127 ./examples/xswag-example2"
           - go-version: "1.25.x"
-            skip-modules: ./examples/mapper-example-go127
+            skip-modules: "./examples/mapper-example-go127 ./examples/xswag-example2"
           - go-version: "1.26.x"
             skip-modules: ./examples/mapper-example-go127
           - go-version: "1.27.x"
