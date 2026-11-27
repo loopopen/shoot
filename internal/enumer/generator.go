@@ -17,7 +17,7 @@ import (
 const SubCmd = "enum"
 
 // Usage is the flag summary printed by shoot.
-const Usage = "[-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]"
+const Usage = "[-bit] [-json] [-text] [-sql] [-gorm] [-gin] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]"
 
 //go:embed enumer.tmpl
 var tmplTxt string
@@ -44,6 +44,7 @@ func (g *Generator) ParseFlags() {
 	text := sub.Bool("text", false, "generate MarshaText/UnmarshalText method for the type")
 	sql := sub.Bool("sql", false, "generate Value/Scan method for the type")
 	gorm := sub.Bool("gorm", false, "generate GormDataType/GormDBDataType for the type")
+	gin := sub.Bool("gin", false, "generate UnmarshalParam for gin binding")
 	var enumCase transfer.Case
 	sub.Var(&enumCase, "case", "specify the case style for enum strings (pascal, camel, snake, lower, upper)")
 
@@ -59,6 +60,7 @@ func (g *Generator) ParseFlags() {
 		text:      *text,
 		sql:       *sql,
 		gorm:      *gorm,
+		gin:       *gin,
 		caseStyle: enumCase,
 	}
 }
@@ -96,6 +98,7 @@ func (g *Generator) MakeData(typeName string) (any, bool) {
 	g.makeJson()
 	g.makeText()
 	g.makeSQL()
+	g.makeGin()
 
 	if len(g.data.NameList) == 0 {
 		return nil, false
