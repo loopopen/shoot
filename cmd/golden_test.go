@@ -10,8 +10,8 @@ import (
 	"github.com/loopopen/shoot/cmd/test/ctor"
 	"github.com/loopopen/shoot/internal/constructor"
 	"github.com/loopopen/shoot/internal/enumer"
+	"github.com/loopopen/shoot/internal/httpclient"
 	"github.com/loopopen/shoot/internal/mapper"
-	"github.com/loopopen/shoot/internal/restclient"
 	"github.com/loopopen/shoot/internal/shoot"
 	"github.com/sebdah/goldie/v2"
 )
@@ -81,9 +81,9 @@ var goldens_enum = []Golden{
 
 var goldens_rest = []Golden{
 	{
-		cmd: "shoot rest -type=Client",
+		cmd: "shoot http -type=Client",
 		names: []string{
-			"rest.shootrest.client.go",
+			"rest.shoothttp.client.go",
 		},
 	},
 }
@@ -162,14 +162,14 @@ func TestShootEnum_Golden(t *testing.T) {
 	}
 }
 
-func TestShootRest_Golden(t *testing.T) {
+func TestShootHTTP_Golden(t *testing.T) {
 	const codedir = "./test/restclient"
 	g := goldie.New(t,
 		goldie.WithFixtureDir(datadir),
 	)
 
 	for _, test := range goldens_rest {
-		srcMap := generate(test, restclient.New(), codedir)
+		srcMap := generate(test, httpclient.New(), codedir)
 
 		if len(srcMap) != len(test.names) {
 			t.Errorf("expected count: %d, got: %d", len(test.names), len(srcMap))

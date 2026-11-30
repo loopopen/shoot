@@ -6,10 +6,10 @@ type User struct {
 }
 
 type QueryUsersReq struct {
-	Name     string `rest:"alias=name"`
-	PageSize int    `rest:"alias=size"`
-	PageIdx  int    `rest:"alias=page_idx"`
-	Ignore   string `rest:"-"`
+	Name     string `query:"alias=name"`
+	PageSize int    `query:"alias=size"`
+	PageIdx  int    `query:"alias=page_idx"`
+	Ignore   string `query:"-"`
 }
 
 type QueryUsersResp struct{}

@@ -15,11 +15,11 @@ Usage: shoot <subcommand> [options]
 These are all the sub commands supported as of now:
 new [-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 enum [-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
-rest [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+http [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<-|both|<->>] [-comment=<on|off|force>] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]
 ```
 
-`new` and `rest` instructions use `@` by default, for example `//@new` and
+`new` and `http` instructions use `@` by default, for example `//@new` and
 `//@Get("/users/{id}")`. Use `-sign=<prefix>` to select another instruction
 prefix; `-sign='shoot:'` keeps compatibility with the former `//shoot:` form.
 
@@ -45,7 +45,7 @@ go get -tool github.com/loopopen/shoot/cmd/shoot@latest
 
 //go:generate go tool shoot enum -json -case=snake -type=YourEnum
 
-//go:generate go tool shoot rest -type=YourClient
+//go:generate go tool shoot http -type=YourClient
 
 //go:generate go tool shoot map -path=../destpath -type=YourSrcType
 ```
@@ -110,7 +110,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot"
+	"github.com/loopopen/shoot/httpc"
+	shoothttp "github.com/loopopen/shoot/clients/http"
 )
 
 type User struct {
@@ -120,34 +121,35 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.RestClient[Client]
+	httpc.Client[Client]
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
-	GetUser(ctx context.Context, userID string, pageSize int, opts ...shoot.RequestOption) (*User, *shoot.Response, error)
+	GetUser(ctx context.Context, userID string, pageSize int, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
 
 	//@Post("/users")
-	CreateUser(ctx context.Context, user User, opts ...shoot.RequestOption) (*User, *shoot.Response, error)
+	CreateUser(ctx context.Context, user User, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
 
 	//@Get("/download")
-	Download(ctx context.Context) (*shoot.StreamResponse, error)
+	Download(ctx context.Context) (*httpc.StreamResponse, error)
 }
 
 func Example() error {
-	client := shoot.NewRest[Client](
-		shoot.BaseURL("https://api.example.com"),
-		shoot.Timeout("3s"),
-		shoot.DefaultHeaders(map[string]string{"X-App": "example"}),
+	client := httpc.NewClient[Client](
+		httpc.WithClient(shoothttp.New(nil)),
+		httpc.BaseURL("https://api.example.com"),
+		httpc.Timeout("3s"),
+		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
 	)
 
 	user, response, err := client.GetUser(
 		context.Background(),
 		"a/b", // path parameters are URL-escaped by generated clients
 		20,
-		shoot.WithBearerToken("token"),
-		shoot.WithHeader("X-Request-ID", "request-123"),
-		shoot.WithQueryParam("locale", "en"),
-		shoot.WithTimeout(2*time.Second),
+		httpc.WithBearerToken("token"),
+		httpc.WithHeader("X-Request-ID", "request-123"),
+		httpc.WithQueryParam("locale", "en"),
+		httpc.WithTimeout(2*time.Second),
 	)
 	if err != nil {
 		return err
@@ -160,8 +162,8 @@ func Example() error {
 }
 ```
 
-Run `shoot rest` after declaring the interface. A generated method can accept
-`...shoot.RequestOption` to customize one request. The variadic parameter must
+Run `shoot http` after declaring the interface. A generated method can accept
+`...httpc.RequestOption` to customize one request. The variadic parameter must
 be named; placing it last is recommended. Available options are:
 
 * `WithHeader`, `WithHeaders`, `WithBearerToken`, `WithBasicAuth`,
@@ -172,16 +174,55 @@ be named; placing it last is recommended. Available options are:
 * `WithRetryCount`, `WithRetryWait`, `WithRetryStrategy`,
   `WithRetryCondition`, `WithAllowNonIdempotentRetry`, and
   `WithoutDefaultRetryConditions`
-* `WithRequestModifier` for custom request mutations
+* `WithRequestModifier` for custom `httpc.Request` mutations
+
+`httpc.WithClient` selects the runtime implementation. Use `clients/http` for
+the standard library:
+
+```go
+client := httpc.NewClient[Client](
+	httpc.WithClient(shoothttp.New(&http.Client{})),
+	httpc.BaseURL("https://api.example.com"),
+)
+```
+
+The `clients/resty` adapter executes through Resty's high-level pipeline, so
+Resty authentication, middleware, hooks, debug logging, tracing, and automatic
+encoding and decoding remain active:
+
+```go
+restyClient := resty.New().SetDebug(true)
+client := httpc.NewClient[Client](
+	httpc.WithClient(shootresty.New(restyClient)),
+	httpc.BaseURL("https://api.example.com"),
+)
+```
+
+The independent `clients/req` module does the same for Req, preserving its
+middleware, authentication, retries, debugging, tracing, automatic encoding
+and decoding, and transport behavior:
+
+```go
+reqClient := req.C().EnableDebugLog()
+client := httpc.NewClient[Client](
+	httpc.WithClient(shootreq.New(reqClient)),
+	httpc.BaseURL("https://api.example.com"),
+)
+```
+
+Streaming calls use Resty's raw-response mode, so Resty response middleware is
+not run for those calls. Req streaming calls disable automatic body reads but
+still run Req response middleware. Shoot retries wrap the selected adapter;
+avoid also enabling adapter-level retries unless nested retries are intentional.
 
 Request options take precedence over generated defaults, client-level default
-headers, and `@headers` instructions. `shoot.Timeout` and `WithTimeout` bound
+headers, and `@headers` instructions. `httpc.Timeout` and `WithTimeout` bound
 each attempt. The caller's context and `WithDeadline` bound the whole call,
 including retries and the waits between them. A non-positive `WithTimeout`
 disables the client-level per-attempt timeout.
 
-`shoot.WithRetry` sets the client-level policy. `RetryConfig.Count` is the
-number of additional attempts. Retries run outside `http.Client.Do`. By
+`httpc.WithRetry` sets the client-level policy. `RetryConfig.Count` is the
+number of additional attempts. Retries run outside the selected adapter. By
 default only idempotent methods are retried, on temporary network errors,
 per-attempt timeouts, HTTP 429, and HTTP 500 and above except 501. POST and
 PATCH retry only when the policy or the request allows it. A `Retry-After`
@@ -193,10 +234,10 @@ that are not used in the path become query parameters; a query map must have
 string keys. `POST`, `PUT`, and `PATCH` accept at most one non-path body
 parameter, and may also have no body.
 
-`*shoot.Response` caches and closes the response body. HTTP failure responses
+`*httpc.Response` caches and closes the response body. HTTP failure responses
 are still returned and, when a result type is declared, decoded; inspect
-`IsSuccess`, `IsFailure`, `StatusCode`, `Body`, or `String`. A
-`*shoot.StreamResponse` leaves the body open, so the caller must close it.
+`IsSuccess`, `IsFailure`, `StatusCode`, the `Body` field, `Bytes`, or `String`. A
+`*httpc.StreamResponse` leaves the body open, so the caller must close it.
 
 ## Mapper example:
 ```go

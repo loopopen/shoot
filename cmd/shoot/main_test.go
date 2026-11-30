@@ -6,6 +6,15 @@ import (
 	"testing"
 )
 
+func TestHTTPSubcommandReplacesRest(t *testing.T) {
+	if _, ok := generatorFor("http"); !ok {
+		t.Fatal("http subcommand is not registered")
+	}
+	if _, ok := generatorFor("rest"); ok {
+		t.Fatal("legacy rest subcommand is still registered")
+	}
+}
+
 func TestNotedownSrcWritesIntoDir(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "model")

@@ -14,11 +14,11 @@ Usage: shoot <subcommand> [options]
 These are all the sub commands supported as of now:
 new [-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 enum [-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
-rest [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+http [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<-|both|<->>] [-comment=<on|off|force>] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]
 ```
 
-`new` 和 `rest` 指令默认以 `@` 开头，例如 `//@new` 和
+`new` 和 `http` 指令默认以 `@` 开头，例如 `//@new` 和
 `//@Get("/users/{id}")`。可以通过 `-sign=<prefix>` 使用其他指令前缀；
 `-sign='shoot:'` 可兼容原来的 `//shoot:` 写法。
 
@@ -43,7 +43,7 @@ go get -tool github.com/loopopen/shoot/cmd/shoot@latest
 
 //go:generate go tool shoot enum -json -case=snake -type=YourEnum
 
-//go:generate go tool shoot rest -type=YourClient
+//go:generate go tool shoot http -type=YourClient
 
 //go:generate go tool shoot map -path=../destpath -type=YourSrcType
 ```
@@ -108,7 +108,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot"
+	"github.com/loopopen/shoot/httpc"
+	shoothttp "github.com/loopopen/shoot/clients/http"
 )
 
 type User struct {
@@ -118,34 +119,35 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.RestClient[Client]
+	httpc.Client[Client]
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
-	GetUser(ctx context.Context, userID string, pageSize int, opts ...shoot.RequestOption) (*User, *shoot.Response, error)
+	GetUser(ctx context.Context, userID string, pageSize int, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
 
 	//@Post("/users")
-	CreateUser(ctx context.Context, user User, opts ...shoot.RequestOption) (*User, *shoot.Response, error)
+	CreateUser(ctx context.Context, user User, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
 
 	//@Get("/download")
-	Download(ctx context.Context) (*shoot.StreamResponse, error)
+	Download(ctx context.Context) (*httpc.StreamResponse, error)
 }
 
 func Example() error {
-	client := shoot.NewRest[Client](
-		shoot.BaseURL("https://api.example.com"),
-		shoot.Timeout("3s"),
-		shoot.DefaultHeaders(map[string]string{"X-App": "example"}),
+	client := httpc.NewClient[Client](
+		httpc.WithClient(shoothttp.New(nil)),
+		httpc.BaseURL("https://api.example.com"),
+		httpc.Timeout("3s"),
+		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
 	)
 
 	user, response, err := client.GetUser(
 		context.Background(),
 		"a/b", // 生成的客户端会对路径参数进行 URL 转义
 		20,
-		shoot.WithBearerToken("token"),
-		shoot.WithHeader("X-Request-ID", "request-123"),
-		shoot.WithQueryParam("locale", "zh-CN"),
-		shoot.WithTimeout(2*time.Second),
+		httpc.WithBearerToken("token"),
+		httpc.WithHeader("X-Request-ID", "request-123"),
+		httpc.WithQueryParam("locale", "zh-CN"),
+		httpc.WithTimeout(2*time.Second),
 	)
 	if err != nil {
 		return err
@@ -158,7 +160,7 @@ func Example() error {
 }
 ```
 
-声明接口后运行 `shoot rest`。生成的方法可以使用 `...shoot.RequestOption`
+声明接口后运行 `shoot http`。生成的方法可以使用 `...httpc.RequestOption`
 定制单次请求。该可变参数必须命名，建议放在参数列表末尾。可用选项包括：
 
 * `WithHeader`、`WithHeaders`、`WithBearerToken`、`WithBasicAuth`、
@@ -169,15 +171,51 @@ func Example() error {
 * `WithRetryCount`、`WithRetryWait`、`WithRetryStrategy`、
   `WithRetryCondition`、`WithAllowNonIdempotentRetry` 和
   `WithoutDefaultRetryConditions`
-* 使用 `WithRequestModifier` 自定义修改请求
+* 使用 `WithRequestModifier` 自定义修改 `httpc.Request`
+
+`httpc.WithClient` 用于选择运行时实现。标准库适配器位于 `clients/http`：
+
+```go
+client := httpc.NewClient[Client](
+	httpc.WithClient(shoothttp.New(&http.Client{})),
+	httpc.BaseURL("https://api.example.com"),
+)
+```
+
+`clients/resty` 适配器通过 Resty 的高层请求管线执行，因此 Resty 的认证、
+middleware、hook、debug 日志、trace 和自动编解码仍然有效：
+
+```go
+restyClient := resty.New().SetDebug(true)
+client := httpc.NewClient[Client](
+	httpc.WithClient(shootresty.New(restyClient)),
+	httpc.BaseURL("https://api.example.com"),
+)
+```
+
+独立的 `clients/req` 模块以相同方式接入 Req，并保留其 middleware、认证、
+重试、调试、trace、自动编解码和 transport 行为：
+
+```go
+reqClient := req.C().EnableDebugLog()
+client := httpc.NewClient[Client](
+	httpc.WithClient(shootreq.New(reqClient)),
+	httpc.BaseURL("https://api.example.com"),
+)
+```
+
+流式调用使用 Resty 的原始响应模式，因此不会运行 Resty response middleware。
+Req 流式调用会禁用自动读取响应体，但仍会运行 Req response middleware。
+Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，否则不要同时开启适配器
+自身的重试。
 
 请求选项的优先级高于生成器默认值、客户端级默认请求头和 `@headers` 指令。
-`shoot.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 和
+`httpc.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 和
 `WithDeadline` 限制整次调用，包括重试以及重试之间的等待。`WithTimeout`
 传入非正时长，可为该次请求禁用客户端级的单次尝试超时。
 
-`shoot.WithRetry` 设置客户端级策略。`RetryConfig.Count` 是额外尝试次数。
-重试发生在 `http.Client.Do` 之外。默认只重试幂等方法，条件是临时网络错误、
+`httpc.WithRetry` 设置客户端级策略。`RetryConfig.Count` 是额外尝试次数。
+重试发生在所选客户端适配器之外。默认只重试幂等方法，条件是临时网络错误、
 单次尝试超时、HTTP 429，以及除 501 以外的 HTTP 500 及以上。POST 和 PATCH
 只有在策略或该次请求允许时才会重试。429 和 503 上的 `Retry-After` 会覆盖退避。
 默认退避是带抖动的有上限指数延迟。
@@ -186,10 +224,10 @@ func Example() error {
 会成为查询参数，查询参数 map 的键必须是字符串。`POST`、`PUT` 和 `PATCH`
 最多接受一个非路径参数作为请求体，也允许没有请求体。
 
-`*shoot.Response` 会缓存并关闭响应体。HTTP 失败响应仍会返回；声明了结果类型时，
+`*httpc.Response` 会缓存并关闭响应体。HTTP 失败响应仍会返回；声明了结果类型时，
 客户端也会尝试解码其响应体。可通过 `IsSuccess`、`IsFailure`、`StatusCode`、
-`Body` 或 `String` 检查响应。`*shoot.StreamResponse` 会保持响应体打开，调用方
-必须负责关闭。
+`Body` 字段、`Bytes` 或 `String` 检查响应。`*httpc.StreamResponse` 会保持响应体
+打开，调用方必须负责关闭。
 
 ## 生成文件示例3:
 ```go

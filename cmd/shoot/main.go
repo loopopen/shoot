@@ -10,8 +10,8 @@ import (
 
 	"github.com/loopopen/shoot/internal/constructor"
 	"github.com/loopopen/shoot/internal/enumer"
+	"github.com/loopopen/shoot/internal/httpclient"
 	"github.com/loopopen/shoot/internal/mapper"
-	"github.com/loopopen/shoot/internal/restclient"
 	"github.com/loopopen/shoot/internal/shoot"
 	"github.com/loopopen/shoot/internal/tools/logx"
 )
@@ -19,7 +19,7 @@ import (
 var subCmdMap = map[string]string{
 	constructor.SubCmd: "[-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
 	enumer.SubCmd:      "[-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
-	restclient.SubCmd:  "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
+	httpclient.SubCmd:  "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
 	mapper.SubCmd:      "[-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<->|<-|<->>] [-comment=<on|off|force>] [-gorm] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]",
 }
 
@@ -34,7 +34,7 @@ func main() {
 		for _, sc := range []string{
 			constructor.SubCmd,
 			enumer.SubCmd,
-			restclient.SubCmd,
+			httpclient.SubCmd,
 			mapper.SubCmd,
 		} {
 			log.Printf("%s %s\n", sc, subCmdMap[sc])
@@ -52,20 +52,12 @@ func main() {
 
 	subCmd := flag.Args()[0]
 
-	var g shoot.Generator
-	switch subCmd {
-	case "version":
+	if subCmd == "version" {
 		fmt.Println(shoot.Version)
 		os.Exit(0)
-	case constructor.SubCmd:
-		g = constructor.New()
-	case enumer.SubCmd:
-		g = enumer.New()
-	case restclient.SubCmd:
-		g = restclient.New()
-	case mapper.SubCmd:
-		g = mapper.New()
-	default:
+	}
+	g, ok := generatorFor(subCmd)
+	if !ok {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -99,6 +91,21 @@ func main() {
 	err := g.Clean()
 	if err != nil {
 		logx.Fatal(err)
+	}
+}
+
+func generatorFor(subCmd string) (shoot.Generator, bool) {
+	switch subCmd {
+	case constructor.SubCmd:
+		return constructor.New(), true
+	case enumer.SubCmd:
+		return enumer.New(), true
+	case httpclient.SubCmd:
+		return httpclient.New(), true
+	case mapper.SubCmd:
+		return mapper.New(), true
+	default:
+		return nil, false
 	}
 }
 
