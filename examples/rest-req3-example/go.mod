@@ -6,7 +6,7 @@ tool github.com/loopopen/shoot/cmd/shoot
 
 require (
 	github.com/imroc/req/v3 v3.58.0
-	github.com/loopopen/shoot v1.1.1
+	github.com/loopopen/shoot v1.2.0-beta.2
 	github.com/loopopen/shoot/adapters/req3 v0.0.0
 )
 

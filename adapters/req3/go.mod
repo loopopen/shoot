@@ -4,7 +4,7 @@ go 1.24.0
 
 require (
 	github.com/imroc/req/v3 v3.58.0
-	github.com/loopopen/shoot v1.1.1
+	github.com/loopopen/shoot v1.2.0-beta.2
 )
 
 require (
@@ -21,7 +21,3 @@ require (
 	golang.org/x/sys v0.39.0 // indirect
 	golang.org/x/text v0.32.0 // indirect
 )
-
-// Keep local development and CI on the checkout's core SPI. Before publishing
-// this module, its shoot requirement must be updated to the matching root tag.
-replace github.com/loopopen/shoot => ../..
