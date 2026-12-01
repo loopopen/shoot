@@ -6,7 +6,7 @@ tool github.com/loopopen/shoot/cmd/shoot
 
 require (
 	github.com/go-resty/resty/v2 v2.17.2
-	github.com/loopopen/shoot v1.1.1
+	github.com/loopopen/shoot v1.2.0-beta.2
 	github.com/loopopen/shoot/adapters/resty2 v0.0.0
 )
 
