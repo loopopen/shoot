@@ -3,12 +3,13 @@
 package {{.PackageName}}
 
 import (
+	"github.com/loopopen/shoot/clients/nethttp"
 	shoothttpc "github.com/loopopen/shoot/httpc"
 	shootquery "github.com/loopopen/shoot/httpc/query"
 )
 
 type {{camelCase .TypeName}} struct {
-	conf             *shoothttpc.ClientConf
+	conf             *shoothttpc.Conf
 	defaultTimeout   time.Duration
 	maxResponseBytes int64
 }
@@ -16,6 +17,7 @@ type {{camelCase .TypeName}} struct {
 func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	{{- $errret := index $.ErrReturnMap .}}
 	{{- $result := index $.ReturnResultMap .}}
+	{{- $errModel := index $.ReturnErrorMap .}}
 	{{- $wrappedResponse := index $.ResponseMap .}}
 	{{- $streamResponse := index $.StreamResponseMap .}}
 	{{- $httpmethod := index $.HTTPMethodMap .}}
@@ -24,6 +26,10 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	{{- $ptr := ""}}
 	{{- if $result.IsPtr}}
 	{{- $ptr = "&"}}
+	{{- end}}
+	{{- $errPtr := ""}}
+	{{- if $errModel.IsPtr}}
+	{{- $errPtr = "&"}}
 	{{- end}}
 	path_ := "{{index $.PathMap .}}"
 	{{- $pms := index $.PathParamsMap .}}
@@ -43,6 +49,9 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	}
 	{{- if $result.Type}}
 	var r_ {{$result.Type}}
+	{{- end}}
+	{{- if $errModel.Type}}
+	var e_ {{$errModel.Type}}
 	{{- end}}
 	{{- $body := "nil"}}
 	{{- if in $httpmethod $.BodyHTTPMethods}}
@@ -65,6 +74,9 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 		Body: {{$body}},
 		{{- if $result.Type}}
 		Result: &r_,
+		{{- end}}
+		{{- if $errModel.Type}}
+		ErrorResult: &e_,
 		{{- end}}
 		Stream: {{$streamResponse}},
 		{{- if not $streamResponse}}
@@ -136,7 +148,7 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 		return {{$errret}}
 	}
 	defer call_.Cancel()
-	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	resp_, err := shoothttpc.Do(*_c.conf, req_, call_)
 	{{- if $streamResponse}}
 	var response_ *shoothttpc.StreamResponse
 	if resp_ != nil {
@@ -158,13 +170,32 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	}
 	{{- end}}
 	if err != nil {
-		{{- if $result.Type}}
+		{{- if $errModel.Type}}
+		return nil, nil, response_, err
+		{{- else if $result.Type}}
 		return nil, response_, err
 		{{- else}}
 		return response_, err
 		{{- end}}
 	}
-	{{- if not $result.Type}}
+	{{- if $errModel.Type}}
+	{{- if $wrappedResponse}}
+	if response_ != nil && !response_.IsSuccess() {
+		if len(resp_.Body) > 0 && shoothttpc.JSONContentType(response_.Header().Get("Content-Type")) {
+			return nil, {{$errPtr}}e_, response_, nil
+		}
+		return nil, nil, response_, nil
+	}
+	{{- else}}
+	if response_ != nil && (response_.StatusCode < 200 || response_.StatusCode >= 300) {
+		if len(resp_.Body) > 0 && shoothttpc.JSONContentType(response_.Header.Get("Content-Type")) {
+			return nil, {{$errPtr}}e_, response_, nil
+		}
+		return nil, nil, response_, nil
+	}
+	{{- end}}
+	return {{$ptr}}r_, nil, response_, nil
+	{{- else if not $result.Type}}
 	return response_, nil
 	{{- else}}
 	return {{$ptr}}r_, response_, nil
@@ -175,7 +206,10 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 func (_c *{{camelCase .TypeName}}) ShootHTTP() { /*noop*/ }
 
 func init() {
-	shoothttpc.Register(func(conf shoothttpc.ClientConf) {{.TypeName}} {
+	shoothttpc.Register(func(conf shoothttpc.Conf) {{.TypeName}} {
+		if conf.Client() == nil {
+			conf.SetClient(nethttp.New(nil))
+		}
 		timeout, err := time.ParseDuration(conf.Timeout())
 		if err != nil {
 			panic(err)

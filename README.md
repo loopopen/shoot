@@ -110,7 +110,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot/clients/nethttp"
+	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/httpc"
 )
 
@@ -121,7 +121,7 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	httpc.Client[Client]
+	shoot.HTTP[Client]
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
@@ -136,7 +136,6 @@ type Client interface {
 
 func Example() error {
 	client := httpc.New[Client](
-		httpc.WithClient(nethttp.New(nil)),
 		httpc.BaseURL("https://api.example.com"),
 		httpc.Timeout("3s"),
 		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
@@ -176,36 +175,35 @@ be named; placing it last is recommended. Available options are:
   `WithoutDefaultRetryConditions`
 * `WithRequestModifier` for custom `httpc.Request` mutations
 
-`httpc.WithClient` selects the runtime implementation. Use `clients/nethttp` for
-the standard library:
+A generated client uses `nethttp.New(nil)` when `httpc.Client` is omitted. Pass `httpc.Client` to select another runtime. `clients/nethttp` also adds middleware and logging:
 
 ```go
 client := httpc.New[Client](
-	httpc.WithClient(nethttp.New(&http.Client{})),
+	httpc.Client(nethttp.New(&http.Client{})),
 	httpc.BaseURL("https://api.example.com"),
 )
 ```
 
-The `clients/resty` adapter executes through Resty's high-level pipeline, so
+The `clients/resty2` adapter executes through Resty's high-level pipeline, so
 Resty authentication, middleware, hooks, debug logging, tracing, and automatic
 encoding and decoding remain active:
 
 ```go
 restyClient := resty.New().SetDebug(true)
 client := httpc.New[Client](
-	httpc.WithClient(shootresty.New(restyClient)),
+	httpc.Client(shootresty.New(restyClient)),
 	httpc.BaseURL("https://api.example.com"),
 )
 ```
 
-The independent `clients/req` module does the same for Req, preserving its
+The independent `clients/req3` module does the same for Req, preserving its
 middleware, authentication, retries, debugging, tracing, automatic encoding
 and decoding, and transport behavior:
 
 ```go
 reqClient := req.C().EnableDebugLog()
 client := httpc.New[Client](
-	httpc.WithClient(shootreq.New(reqClient)),
+	httpc.Client(shootreq.New(reqClient)),
 	httpc.BaseURL("https://api.example.com"),
 )
 ```
@@ -221,7 +219,7 @@ each attempt. The caller's context and `WithDeadline` bound the whole call,
 including retries and the waits between them. A non-positive `WithTimeout`
 disables the client-level per-attempt timeout.
 
-`httpc.WithRetry` sets the client-level policy. `RetryConfig.Count` is the
+`httpc.Retry` sets the client-level policy. `RetryPolicy.Count` is the
 number of additional attempts. Retries run outside the selected adapter. By
 default only idempotent methods are retried, on temporary network errors,
 per-attempt timeouts, HTTP 429, and HTTP 500 and above except 501. POST and
@@ -235,9 +233,16 @@ string keys. `POST`, `PUT`, and `PATCH` accept at most one non-path body
 parameter, and may also have no body.
 
 `*httpc.Response` caches and closes the response body. HTTP failure responses
-are still returned and, when a result type is declared, decoded; inspect
-`IsSuccess`, `IsFailure`, `StatusCode`, the `Body` field, `Bytes`, or `String`. A
-`*httpc.StreamResponse` leaves the body open, so the caller must close it.
+are still returned. `error` reports a transport failure, a response that exceeds
+its size limit, or invalid JSON. One result model is decoded for both 2xx and
+non-2xx JSON. Two result models split the body: the first receives 2xx JSON and
+the second receives every other status. A body counts as JSON when its
+`Content-Type` is `application/json`, `text/json`, or a type ending in `+json`;
+parameters such as `charset` are ignored. Empty and non-JSON bodies stay on the
+response. With one model the value is the zero value; with two models a non-JSON
+failure returns nil for both. Inspect `IsSuccess`, `IsFailure`, `StatusCode`,
+the `Body` field, `Bytes`, or `String`. A `*httpc.StreamResponse` leaves the body
+open and is not decoded, so the caller must close it.
 
 ## Mapper example:
 ```go

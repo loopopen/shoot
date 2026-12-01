@@ -147,10 +147,7 @@ func TestTemplateDefaultHeaders(t *testing.T) {
 	data.PathMap = map[string]string{"Get": "/get", "Set": "/set", "Download": "/download"}
 	data.BodyHTTPMethods = []string{"POST", "PUT", "PATCH"}
 	data.BodyParamMap = map[string]string{"Set": "kv"}
-	data.ReturnResultMap = map[string]struct {
-		Type  string
-		IsPtr bool
-	}{"Get": {Type: "*KV", IsPtr: true}}
+	data.ReturnResultMap = map[string]returnModel{"Get": {Type: "*KV", IsPtr: true}}
 	data.DefaultHeaders = map[string]map[string]string{
 		"Get": methodDefaultHeaders(true, false),
 		"Set": methodDefaultHeaders(false, true),
@@ -227,31 +224,26 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 		},
 	}).Parse(tmplTxt))
 
-	result := func(typ string, ptr bool) struct {
-		Type  string
-		IsPtr bool
-	} {
-		return struct {
-			Type  string
-			IsPtr bool
-		}{Type: typ, IsPtr: ptr}
+	result := func(typ string, ptr bool) returnModel {
+		return returnModel{Type: typ, IsPtr: ptr}
 	}
 
 	data := NewTmplData("shoot http -type=Client", "test")
 	data.SetTypeName("Client")
 	data.SetPackageName("client")
-	data.MethodList = []string{"GetUser", "QueryDict", "Raw", "Values"}
+	data.MethodList = []string{"GetUser", "QueryDict", "Raw", "Values", "Failed"}
 	data.SigMap = map[string]string{
 		"GetUser":   "GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *shoothttpc.Response, error)",
 		"QueryDict": "QueryDict(ctx context.Context, params *map[string]string) (*QueryUsersResp, *shoothttpc.Response, error)",
 		"Raw":       "Raw(ctx context.Context) (*http.Response, error)",
 		"Values":    "Values(ctx context.Context, req QueryReq) ([]User, *shoothttpc.Response, error)",
+		"Failed":    "Failed(ctx context.Context, userID string) (*User, *APIError, *shoothttpc.Response, error)",
 	}
 	data.HTTPMethodMap = map[string]string{
-		"GetUser": "GET", "QueryDict": "GET", "Raw": "GET", "Values": "GET",
+		"GetUser": "GET", "QueryDict": "GET", "Raw": "GET", "Values": "GET", "Failed": "GET",
 	}
 	data.PathMap = map[string]string{
-		"GetUser": "/users/{id}", "QueryDict": "/users", "Raw": "/raw", "Values": "/users",
+		"GetUser": "/users/{id}", "QueryDict": "/users", "Raw": "/raw", "Values": "/users", "Failed": "/users/{id}",
 	}
 	data.BodyHTTPMethods = []string{"POST", "PUT", "PATCH"}
 	data.PathParamsMap = map[string][]string{"GetUser": {"userID"}}
@@ -261,24 +253,27 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	data.QueryParamsMap = map[string][]string{"GetUser": {"pageSize", "pageIdx"}, "Values": {"req"}}
 	data.IsParamPtrMap = map[string]map[string]bool{"GetUser": {"pageIdx": true}, "QueryDict": {"params": true}}
 	data.QueryDictMap = map[string]string{"QueryDict": "params"}
-	data.ReturnResultMap = map[string]struct {
-		Type  string
-		IsPtr bool
-	}{
+	data.ReturnResultMap = map[string]returnModel{
 		"GetUser":   result("User", true),
 		"QueryDict": result("QueryUsersResp", true),
 		"Values":    result("[]User", false),
+		"Failed":    result("User", true),
+	}
+	data.ReturnErrorMap = map[string]returnModel{
+		"Failed": result("APIError", true),
 	}
 	data.DefaultHeaders = map[string]map[string]string{
 		"GetUser":   methodDefaultHeaders(true, false),
 		"QueryDict": methodDefaultHeaders(true, false),
 		"Values":    methodDefaultHeaders(true, false),
+		"Failed":    methodDefaultHeaders(true, false),
 	}
-	data.ResponseMap = map[string]bool{"GetUser": true, "QueryDict": true, "Values": true}
+	data.ResponseMap = map[string]bool{"GetUser": true, "QueryDict": true, "Values": true, "Failed": true}
 	data.ErrReturnMap = map[string]string{
 		"GetUser": "nil, nil, err", "QueryDict": "nil, nil, err", "Raw": "nil, err", "Values": "nil, nil, err",
+		"Failed": "nil, nil, nil, err",
 	}
-	data.CtxParamMap = map[string]string{"GetUser": "ctx", "QueryDict": "ctx", "Raw": "ctx", "Values": "ctx"}
+	data.CtxParamMap = map[string]string{"GetUser": "ctx", "QueryDict": "ctx", "Raw": "ctx", "Values": "ctx", "Failed": "ctx"}
 	data.StaticHeaders = map[string]string{"Tenant-Id": "123"}
 	data.MethodHeadersMap = map[string]map[string]string{}
 	data.RequestOptionsMap = map[string]string{}
@@ -333,6 +328,27 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	values := methodSrc(t, src, "Values")
 	if !strings.Contains(values, "return r_, response_, nil") || strings.Contains(values, "return &r_") {
 		t.Fatalf("non-pointer result:\n%s", values)
+	}
+
+	failed := methodSrc(t, src, "Failed")
+	for _, line := range []string{
+		"var r_ User",
+		"var e_ APIError",
+		"ErrorResult:",
+		"&e_,",
+		"return nil, nil, response_, err",
+		`if response_ != nil && !response_.IsSuccess() {`,
+		`if len(resp_.Body) > 0 && shoothttpc.JSONContentType(response_.Header().Get("Content-Type")) {`,
+		"return nil, &e_, response_, nil",
+		"return nil, nil, response_, nil",
+		"return &r_, nil, response_, nil",
+	} {
+		if !strings.Contains(failed, line) {
+			t.Fatalf("Failed missing %s\n%s", line, failed)
+		}
+	}
+	if strings.Contains(getUser, "ErrorResult:") {
+		t.Fatalf("shared result should leave ErrorResult unset:\n%s", getUser)
 	}
 }
 

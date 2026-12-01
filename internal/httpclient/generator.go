@@ -91,8 +91,10 @@ func (g *Generator) testNode(typeName string, node ast.Node) bool {
 			continue
 		}
 		obj := named.Obj()
-		pkgPath := obj.Pkg().Path()
-		if pkgPath == shoot.SelfPkgPath+"/httpc" && obj.Name() == "Client" {
+		if obj == nil || obj.Pkg() == nil {
+			continue
+		}
+		if obj.Pkg().Path() == shoot.SelfPkgPath && obj.Name() == "HTTP" {
 			return true
 		}
 	}

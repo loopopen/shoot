@@ -22,10 +22,10 @@ func loggingMiddleware(next http.RoundTripper) http.RoundTripper {
 		start := time.Now()
 		resp, err := next.RoundTrip(req)
 		if err != nil {
-			log.Printf("[HTTP] %s %s failed: %v (%v)", req.Method, req.URL.String(), err, time.Since(start))
+			log.Printf("[HTTP] %s %s failed: %v (%d ms)", req.Method, req.URL.String(), err, time.Since(start).Milliseconds())
 			return nil, err
 		}
-		log.Printf("[HTTP] %s %s -> %d (%v)", req.Method, req.URL.String(), resp.StatusCode, time.Since(start))
+		log.Printf("[HTTP] %s %s -> %d (%d ms)", req.Method, req.URL.String(), resp.StatusCode, time.Since(start).Milliseconds())
 		return resp, nil
 	})
 }
