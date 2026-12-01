@@ -10,8 +10,8 @@ import (
 
 	"github.com/loopopen/shoot/internal/constructor"
 	"github.com/loopopen/shoot/internal/enumer"
-	"github.com/loopopen/shoot/internal/httpclient"
 	"github.com/loopopen/shoot/internal/mapper"
+	"github.com/loopopen/shoot/internal/restclient"
 	"github.com/loopopen/shoot/internal/shoot"
 	"github.com/loopopen/shoot/internal/tools/logx"
 )
@@ -19,7 +19,7 @@ import (
 var subCmdMap = map[string]string{
 	constructor.SubCmd: "[-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
 	enumer.SubCmd:      "[-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
-	httpclient.SubCmd:  "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
+	restclient.SubCmd:  "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
 	mapper.SubCmd:      "[-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<->|<-|<->>] [-comment=<on|off|force>] [-gorm] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]",
 }
 
@@ -34,7 +34,7 @@ func main() {
 		for _, sc := range []string{
 			constructor.SubCmd,
 			enumer.SubCmd,
-			httpclient.SubCmd,
+			restclient.SubCmd,
 			mapper.SubCmd,
 		} {
 			log.Printf("%s %s\n", sc, subCmdMap[sc])
@@ -100,8 +100,8 @@ func generatorFor(subCmd string) (shoot.Generator, bool) {
 		return constructor.New(), true
 	case enumer.SubCmd:
 		return enumer.New(), true
-	case httpclient.SubCmd:
-		return httpclient.New(), true
+	case restclient.SubCmd:
+		return restclient.New(), true
 	case mapper.SubCmd:
 		return mapper.New(), true
 	default:
