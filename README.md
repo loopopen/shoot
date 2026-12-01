@@ -45,7 +45,7 @@ go get -tool github.com/loopopen/shoot/cmd/shoot@latest
 
 //go:generate go tool shoot enum -json -case=snake -type=YourEnum
 
-//go:generate go tool shoot http -type=YourClient
+//go:generate go tool shoot rest -type=YourClient
 
 //go:generate go tool shoot map -path=../destpath -type=YourSrcType
 ```
@@ -111,7 +111,7 @@ import (
 	"time"
 
 	"github.com/loopopen/shoot"
-	"github.com/loopopen/shoot/httpc"
+	"github.com/loopopen/shoot/rest"
 )
 
 type User struct {
@@ -121,34 +121,34 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.HTTP[Client]
+	shoot.Rest[Client]
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
-	GetUser(ctx context.Context, userID string, pageSize int, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
+	GetUser(ctx context.Context, userID string, pageSize int, opts ...rest.RequestOption) (*User, *rest.Response, error)
 
 	//@Post("/users")
-	CreateUser(ctx context.Context, user User, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
+	CreateUser(ctx context.Context, user User, opts ...rest.RequestOption) (*User, *rest.Response, error)
 
 	//@Get("/download")
-	Download(ctx context.Context) (*httpc.StreamResponse, error)
+	Download(ctx context.Context) (*rest.StreamResponse, error)
 }
 
 func Example() error {
-	client := httpc.New[Client](
-		httpc.BaseURL("https://api.example.com"),
-		httpc.Timeout("3s"),
-		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
+	client := rest.New[Client](
+		rest.BaseURL("https://api.example.com"),
+		rest.Timeout("3s"),
+		rest.DefaultHeaders(map[string]string{"X-App": "example"}),
 	)
 
 	user, response, err := client.GetUser(
 		context.Background(),
 		"a/b", // path parameters are URL-escaped by generated clients
 		20,
-		httpc.WithBearerToken("token"),
-		httpc.WithHeader("X-Request-ID", "request-123"),
-		httpc.WithQueryParam("locale", "en"),
-		httpc.WithTimeout(2*time.Second),
+		rest.WithBearerToken("token"),
+		rest.WithHeader("X-Request-ID", "request-123"),
+		rest.WithQueryParam("locale", "en"),
+		rest.WithTimeout(2*time.Second),
 	)
 	if err != nil {
 		return err
@@ -161,65 +161,38 @@ func Example() error {
 }
 ```
 
-Run `shoot http` after declaring the interface. A generated method can accept
-`...httpc.RequestOption` to customize one request. The variadic parameter must
+Run `shoot rest` after declaring the interface. A generated method can accept
+`...rest.RequestOption` to customize one request. The variadic parameter must
 be named; placing it last is recommended. Available options are:
 
 * `WithHeader`, `WithHeaders`, `WithBearerToken`, `WithBasicAuth`,
   `WithAccept`, `WithContentType`, and `WithUserAgent`
 * `WithQueryParam` and `WithQueryParams`
 * `WithCookie` and `WithCookies`
-* `WithTimeout` and `WithDeadline`
+* `WithTimeout` for a per-attempt timeout
 * `WithRetryCount`, `WithRetryWait`, `WithRetryStrategy`,
   `WithRetryCondition`, `WithAllowNonIdempotentRetry`, and
   `WithoutDefaultRetryConditions`
-* `WithRequestModifier` for custom `httpc.Request` mutations
+* `WithRequestModifier` for custom `rest.Request` mutations
 
-A generated client uses `nethttp.New(nil)` when `httpc.Client` is omitted. Pass `httpc.Client` to select another runtime. `clients/nethttp` also adds middleware and logging:
-
-```go
-client := httpc.New[Client](
-	httpc.Client(nethttp.New(&http.Client{})),
-	httpc.BaseURL("https://api.example.com"),
-)
-```
-
-The `clients/resty2` adapter executes through Resty's high-level pipeline, so
-Resty authentication, middleware, hooks, debug logging, tracing, and automatic
-encoding and decoding remain active:
+`rest.New` uses `rest.NewStdClient(nil)` when `rest.Adapter` is omitted. The
+default implementation is part of `rest` and uses `net/http`. Pass a configured
+standard-library client or select another runtime with `rest.Client`:
 
 ```go
-restyClient := resty.New().SetDebug(true)
-client := httpc.New[Client](
-	httpc.Client(shootresty.New(restyClient)),
-	httpc.BaseURL("https://api.example.com"),
+client := rest.New[Client](
+	rest.Adapter(rest.NewStdClient(&http.Client{})),
+	rest.BaseURL("https://api.example.com"),
 )
 ```
-
-The independent `clients/req3` module does the same for Req, preserving its
-middleware, authentication, retries, debugging, tracing, automatic encoding
-and decoding, and transport behavior:
-
-```go
-reqClient := req.C().EnableDebugLog()
-client := httpc.New[Client](
-	httpc.Client(shootreq.New(reqClient)),
-	httpc.BaseURL("https://api.example.com"),
-)
-```
-
-Streaming calls use Resty's raw-response mode, so Resty response middleware is
-not run for those calls. Req streaming calls disable automatic body reads but
-still run Req response middleware. Shoot retries wrap the selected adapter;
-avoid also enabling adapter-level retries unless nested retries are intentional.
 
 Request options take precedence over generated defaults, client-level default
-headers, and `@headers` instructions. `httpc.Timeout` and `WithTimeout` bound
-each attempt. The caller's context and `WithDeadline` bound the whole call,
-including retries and the waits between them. A non-positive `WithTimeout`
-disables the client-level per-attempt timeout.
+headers, and `@headers` instructions. `rest.Timeout` and `WithTimeout` bound
+each attempt. The caller's context bounds the whole call, including retries
+and the waits between them. A non-positive `WithTimeout` disables the
+client-level per-attempt timeout.
 
-`httpc.Retry` sets the client-level policy. `RetryPolicy.Count` is the
+`rest.Retry` sets the client-level policy. `RetryPolicy.Count` is the
 number of additional attempts. Retries run outside the selected adapter. By
 default only idempotent methods are retried, on temporary network errors,
 per-attempt timeouts, HTTP 429, and HTTP 500 and above except 501. POST and
@@ -232,7 +205,7 @@ that are not used in the path become query parameters; a query map must have
 string keys. `POST`, `PUT`, and `PATCH` accept at most one non-path body
 parameter, and may also have no body.
 
-`*httpc.Response` caches and closes the response body. HTTP failure responses
+`*rest.Response` caches and closes the response body. HTTP failure responses
 are still returned. `error` reports a transport failure, a response that exceeds
 its size limit, or invalid JSON. One result model is decoded for both 2xx and
 non-2xx JSON. Two result models split the body: the first receives 2xx JSON and
@@ -241,8 +214,11 @@ the second receives every other status. A body counts as JSON when its
 parameters such as `charset` are ignored. Empty and non-JSON bodies stay on the
 response. With one model the value is the zero value; with two models a non-JSON
 failure returns nil for both. Inspect `IsSuccess`, `IsFailure`, `StatusCode`,
-the `Body` field, `Bytes`, or `String`. A `*httpc.StreamResponse` leaves the body
-open and is not decoded, so the caller must close it.
+the `Body` field, `Bytes`, or `String`. A `*rest.StreamResponse` leaves the body
+open and is not decoded, so the caller must close it. The client-level default
+size limit applies only to buffered responses. An explicit
+`WithMaxResponseBytes` or `WithMaxResponseSize` limits a stream while it is
+read; exceeding it returns `*rest.MaxResponseBytesError` from `Body.Read`.
 
 ## Mapper example:
 ```go

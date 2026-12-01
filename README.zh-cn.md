@@ -43,7 +43,7 @@ go get -tool github.com/loopopen/shoot/cmd/shoot@latest
 
 //go:generate go tool shoot enum -json -case=snake -type=YourEnum
 
-//go:generate go tool shoot http -type=YourClient
+//go:generate go tool shoot rest -type=YourClient
 
 //go:generate go tool shoot map -path=../destpath -type=YourSrcType
 ```
@@ -109,7 +109,7 @@ import (
 	"time"
 
 	"github.com/loopopen/shoot"
-	"github.com/loopopen/shoot/httpc"
+	"github.com/loopopen/shoot/rest"
 )
 
 type User struct {
@@ -119,34 +119,34 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.HTTP[Client]
+	shoot.Rest[Client]
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
-	GetUser(ctx context.Context, userID string, pageSize int, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
+	GetUser(ctx context.Context, userID string, pageSize int, opts ...rest.RequestOption) (*User, *rest.Response, error)
 
 	//@Post("/users")
-	CreateUser(ctx context.Context, user User, opts ...httpc.RequestOption) (*User, *httpc.Response, error)
+	CreateUser(ctx context.Context, user User, opts ...rest.RequestOption) (*User, *rest.Response, error)
 
 	//@Get("/download")
-	Download(ctx context.Context) (*httpc.StreamResponse, error)
+	Download(ctx context.Context) (*rest.StreamResponse, error)
 }
 
 func Example() error {
-	client := httpc.New[Client](
-		httpc.BaseURL("https://api.example.com"),
-		httpc.Timeout("3s"),
-		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
+	client := rest.New[Client](
+		rest.BaseURL("https://api.example.com"),
+		rest.Timeout("3s"),
+		rest.DefaultHeaders(map[string]string{"X-App": "example"}),
 	)
 
 	user, response, err := client.GetUser(
 		context.Background(),
 		"a/b", // 生成的客户端会对路径参数进行 URL 转义
 		20,
-		httpc.WithBearerToken("token"),
-		httpc.WithHeader("X-Request-ID", "request-123"),
-		httpc.WithQueryParam("locale", "zh-CN"),
-		httpc.WithTimeout(2*time.Second),
+		rest.WithBearerToken("token"),
+		rest.WithHeader("X-Request-ID", "request-123"),
+		rest.WithQueryParam("locale", "zh-CN"),
+		rest.WithTimeout(2*time.Second),
 	)
 	if err != nil {
 		return err
@@ -159,61 +159,36 @@ func Example() error {
 }
 ```
 
-声明接口后运行 `shoot http`。生成的方法可以使用 `...httpc.RequestOption`
+声明接口后运行 `shoot rest`。生成的方法可以使用 `...rest.RequestOption`
 定制单次请求。该可变参数必须命名，建议放在参数列表末尾。可用选项包括：
 
 * `WithHeader`、`WithHeaders`、`WithBearerToken`、`WithBasicAuth`、
   `WithAccept`、`WithContentType` 和 `WithUserAgent`
 * `WithQueryParam` 和 `WithQueryParams`
 * `WithCookie` 和 `WithCookies`
-* `WithTimeout` 和 `WithDeadline`
+* 使用 `WithTimeout` 设置单次尝试的超时
 * `WithRetryCount`、`WithRetryWait`、`WithRetryStrategy`、
   `WithRetryCondition`、`WithAllowNonIdempotentRetry` 和
   `WithoutDefaultRetryConditions`
-* 使用 `WithRequestModifier` 自定义修改 `httpc.Request`
+* 使用 `WithRequestModifier` 自定义修改 `rest.Request`
 
-生成的客户端在没有传入 `httpc.Client` 时使用 `nethttp.New(nil)`。传入 `httpc.Client` 可以选择别的运行时。`clients/nethttp` 还可以加上 middleware 和日志：
-
-```go
-client := httpc.New[Client](
-	httpc.Client(nethttp.New(&http.Client{})),
-	httpc.BaseURL("https://api.example.com"),
-)
-```
-
-`clients/resty2` 适配器通过 Resty 的高层请求管线执行，因此 Resty 的认证、
-middleware、hook、debug 日志、trace 和自动编解码仍然有效：
+没有传入 `rest.Adapter` 时，`rest.New` 使用 `rest.NewStdClient(nil)`。默认实现
+位于 `rest` 主包内并使用 `net/http`。可以传入配置好的标准库客户端，或者通过
+`rest.Adapter` 选择其他运行时：
 
 ```go
-restyClient := resty.New().SetDebug(true)
-client := httpc.New[Client](
-	httpc.Client(shootresty.New(restyClient)),
-	httpc.BaseURL("https://api.example.com"),
+client := rest.New[Client](
+	rest.Adapter(rest.NewStdClient(&http.Client{})),
+	rest.BaseURL("https://api.example.com"),
 )
 ```
-
-独立的 `clients/req3` 模块以相同方式接入 Req，并保留其 middleware、认证、
-重试、调试、trace、自动编解码和 transport 行为：
-
-```go
-reqClient := req.C().EnableDebugLog()
-client := httpc.New[Client](
-	httpc.Client(shootreq.New(reqClient)),
-	httpc.BaseURL("https://api.example.com"),
-)
-```
-
-流式调用使用 Resty 的原始响应模式，因此不会运行 Resty response middleware。
-Req 流式调用会禁用自动读取响应体，但仍会运行 Req response middleware。
-Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，否则不要同时开启适配器
-自身的重试。
 
 请求选项的优先级高于生成器默认值、客户端级默认请求头和 `@headers` 指令。
-`httpc.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 和
-`WithDeadline` 限制整次调用，包括重试以及重试之间的等待。`WithTimeout`
-传入非正时长，可为该次请求禁用客户端级的单次尝试超时。
+`rest.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 限制整次调用，
+包括重试以及重试之间的等待。`WithTimeout` 传入非正时长，可为该次请求禁用
+客户端级的单次尝试超时。
 
-`httpc.Retry` 设置客户端级策略。`RetryPolicy.Count` 是额外尝试次数。
+`rest.Retry` 设置客户端级策略。`RetryPolicy.Count` 是额外尝试次数。
 重试发生在所选客户端适配器之外。默认只重试幂等方法，条件是临时网络错误、
 单次尝试超时、HTTP 429，以及除 501 以外的 HTTP 500 及以上。POST 和 PATCH
 只有在策略或该次请求允许时才会重试。429 和 503 上的 `Retry-After` 会覆盖退避。
@@ -223,14 +198,17 @@ Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，否�
 会成为查询参数，查询参数 map 的键必须是字符串。`POST`、`PUT` 和 `PATCH`
 最多接受一个非路径参数作为请求体，也允许没有请求体。
 
-`*httpc.Response` 会缓存并关闭响应体。HTTP 失败响应仍会返回。`error` 表示传输失败、
+`*rest.Response` 会缓存并关闭响应体。HTTP 失败响应仍会返回。`error` 表示传输失败、
 响应超限，或 JSON 无法解码。只声明一个结果模型时，2xx 和非 2xx 的 JSON 都写入它。
 声明两个结果模型时，第一个接收 2xx JSON，第二个接收其他状态码的 JSON。是否为 JSON
 由响应的 `Content-Type` 决定：`application/json`、`text/json`，以及以 `+json` 结尾的类型；
 `charset` 这类参数会被忽略。空 body 和非 JSON body 留在响应上。一个模型时返回零值；
 两个模型时，非 JSON 的失败响应把两个模型都返回 nil。可通过 `IsSuccess`、`IsFailure`、
-`StatusCode`、`Body` 字段、`Bytes` 或 `String` 检查响应。`*httpc.StreamResponse`
-会保持响应体打开并且不解码，调用方必须负责关闭。
+`StatusCode`、`Body` 字段、`Bytes` 或 `String` 检查响应。`*rest.StreamResponse`
+会保持响应体打开并且不解码，调用方必须负责关闭。客户端级默认大小限制只用于
+缓冲响应；为流式请求显式传入 `WithMaxResponseBytes` 或 `WithMaxResponseSize`
+时，会在读取过程中限制大小，超限由 `Body.Read` 返回
+`*rest.MaxResponseBytesError`。
 
 ## 生成文件示例3:
 ```go

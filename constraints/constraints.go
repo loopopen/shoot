@@ -19,8 +19,8 @@ type EnumShooter[T any] interface {
 	ValueMap() map[string]T
 }
 
-type HTTPShooter interface {
-	ShootHTTP()
+type RestShooter interface {
+	ShootRest()
 }
 
 type MapShooter interface {
