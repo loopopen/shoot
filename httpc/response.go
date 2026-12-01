@@ -36,6 +36,14 @@ func (r *Response) String() string {
 	return strings.TrimSpace(string(r.Bytes()))
 }
 
+// Raw returns the underlying HTTP response. A nil Response returns nil.
+func (r *Response) Raw() *http.Response {
+	if r == nil {
+		return nil
+	}
+	return r.RawResponse
+}
+
 // RawBody returns the consumed and closed underlying response body.
 // Use StreamResponse for responses that must be read incrementally.
 func (r *Response) RawBody() io.ReadCloser {

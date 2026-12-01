@@ -61,8 +61,8 @@ func TestJSONContentType(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.value, func(t *testing.T) {
-			if got := isJSONContentType(tt.value); got != tt.want {
-				t.Fatalf("isJSONContentType(%q) = %v, want %v", tt.value, got, tt.want)
+			if got := httpc.JSONContentType(tt.value); got != tt.want {
+				t.Fatalf("JSONContentType(%q) = %v, want %v", tt.value, got, tt.want)
 			}
 		})
 	}
@@ -117,6 +117,62 @@ func TestClientDoesNotDecodeFailureBodyIntoResult(t *testing.T) {
 	}
 	if result.Name != "unchanged" {
 		t.Fatalf("result = %+v, failure body was decoded into result", result)
+	}
+}
+
+func TestClientDecodesJSONFailureIntoSharedResult(t *testing.T) {
+	type payload struct {
+		Name string `json:"name"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"name":"invalid"}`)
+	}))
+	t.Cleanup(server.Close)
+
+	var result payload
+	resp, err := New(nil).Do(&httpc.Request{
+		Context: context.Background(),
+		Method:  http.MethodGet,
+		URL:     server.URL,
+		Header:  make(http.Header),
+		Result:  &result,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode() != http.StatusBadRequest || result.Name != "invalid" {
+		t.Fatalf("status = %d result = %+v", resp.StatusCode(), result)
+	}
+}
+
+func TestClientDecodesJSONFailureIntoErrorTarget(t *testing.T) {
+	type payload struct {
+		Name string `json:"name"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"name":"invalid"}`)
+	}))
+	t.Cleanup(server.Close)
+
+	result := payload{Name: "unchanged"}
+	var apiErr payload
+	resp, err := New(nil).Do(&httpc.Request{
+		Context:     context.Background(),
+		Method:      http.MethodGet,
+		URL:         server.URL,
+		Header:      make(http.Header),
+		Result:      &result,
+		ErrorResult: &apiErr,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode() != http.StatusBadRequest || result.Name != "unchanged" || apiErr.Name != "invalid" {
+		t.Fatalf("status = %d result = %+v error = %+v", resp.StatusCode(), result, apiErr)
 	}
 }
 
@@ -206,7 +262,7 @@ func TestClientRetryUsesRetryAfterBeforeDecodingResult(t *testing.T) {
 	}
 	defer call.Cancel()
 
-	resp, err := httpc.Do(New(nil), req, httpc.RetryConf{Count: 1}, call)
+	resp, err := httpc.Do(*new(httpc.Conf).With(httpc.Client(New(nil)), httpc.Retry(httpc.RetryPolicy{Count: 1})), req, call)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +271,48 @@ func TestClientRetryUsesRetryAfterBeforeDecodingResult(t *testing.T) {
 	}
 	if resp.RawResponse.StatusCode != http.StatusOK || result.Name != "response" {
 		t.Fatalf("status = %d result = %+v", resp.RawResponse.StatusCode, result)
+	}
+}
+
+func TestClientRetryDecodesOnlyTheWinningBody(t *testing.T) {
+	type payload struct {
+		Name string `json:"name"`
+		Code string `json:"code"`
+	}
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+		w.Header().Set("Content-Type", "application/json")
+		if attempts == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"code":"stale","name":"old"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"name":"response"}`)
+	}))
+	t.Cleanup(server.Close)
+
+	var result payload
+	req := &httpc.Request{
+		Context: context.Background(),
+		Method:  http.MethodGet,
+		URL:     server.URL,
+		Header:  make(http.Header),
+		Result:  &result,
+	}
+	call, err := httpc.ApplyRequestOptions(req, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer call.Cancel()
+
+	resp, err := httpc.Do(*new(httpc.Conf).With(httpc.Client(New(nil)), httpc.Retry(httpc.RetryPolicy{Count: 1, Wait: 0})), req, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if attempts != 2 || resp.StatusCode() != http.StatusOK || result.Name != "response" || result.Code != "" {
+		t.Fatalf("attempts = %d status = %d result = %+v", attempts, resp.StatusCode(), result)
 	}
 }
 

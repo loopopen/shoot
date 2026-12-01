@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"strings"
 
@@ -138,26 +137,10 @@ func (c *Client) Do(req *httpc.Request) (*httpc.Response, error) {
 	if closeErr != nil {
 		return response, closeErr
 	}
-	// Result describes a successful JSON response. Error responses and successful
-	// non-JSON responses must remain undecoded so callers can inspect their raw
-	// body, status, and headers.
-	if req.Result != nil && len(response.Body) > 0 &&
-		raw.StatusCode >= http.StatusOK && raw.StatusCode < http.StatusMultipleChoices &&
-		isJSONContentType(raw.Header.Get("Content-Type")) {
-		if err := json.Unmarshal(response.Body, req.Result); err != nil {
-			return response, fmt.Errorf("shoot/nethttp: decode response body: %w", err)
-		}
+	if err := httpc.DecodeResponse(response, req.Result, req.ErrorResult); err != nil {
+		return response, err
 	}
 	return response, nil
-}
-
-func isJSONContentType(value string) bool {
-	mediaType, _, err := mime.ParseMediaType(value)
-	if err != nil {
-		return false
-	}
-	mediaType = strings.ToLower(mediaType)
-	return mediaType == "application/json" || mediaType == "text/json" || strings.HasSuffix(mediaType, "+json")
 }
 
 func encodeBody(body any) (io.Reader, error) {

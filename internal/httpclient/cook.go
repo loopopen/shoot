@@ -27,10 +27,8 @@ func (g *Generator) cookClient(typeName string) {
 	g.data.IsParamPtrMap = make(map[string]map[string]bool)
 	g.data.BodyParamMap = make(map[string]string)
 	g.data.QueryDictMap = make(map[string]string)
-	g.data.ReturnResultMap = make(map[string]struct {
-		Type  string
-		IsPtr bool
-	})
+	g.data.ReturnResultMap = make(map[string]returnModel)
+	g.data.ReturnErrorMap = make(map[string]returnModel)
 	g.data.ErrReturnMap = make(map[string]string)
 	g.data.CtxParamMap = make(map[string]string)
 	g.data.RequestOptionsMap = make(map[string]string)
@@ -50,7 +48,7 @@ func (g *Generator) cookClient(typeName string) {
 			ts, _ := n.(*ast.TypeSpec)
 			iface, _ := ts.Type.(*ast.InterfaceType)
 			for _, field := range iface.Methods.List {
-				//httpc.Client[Client]
+				//shoot.HTTP[Client]
 				//todo:
 				if len(field.Names) == 0 {
 					if field.Doc != nil {
@@ -131,8 +129,8 @@ func (g *Generator) cookClient(typeName string) {
 					if n < 2 {
 						logx.Fatalf("method %s should at least return response and error", methodName)
 					}
-					if n > 3 {
-						logx.Fatalf("method %s must not return more than three values", methodName)
+					if n > 4 {
+						logx.Fatalf("method %s must not return more than four values", methodName)
 					}
 
 					second2last := exprToString(ftype.Results.List[n-2].Type)
@@ -152,27 +150,28 @@ func (g *Generator) cookClient(typeName string) {
 						logx.Fatalf("the last return value of method %s must be an error", methodName)
 					}
 
-					if n == 3 {
+					// Values before the response are models. One model is shared by
+					// success and failure. Two models split 2xx and every other status.
+					modelCount := n - 2
+					if modelCount > 0 {
 						if g.data.StreamResponseMap[methodName] {
 							logx.Fatalf("method %s cannot return a decoded result with *httpc.StreamResponse", methodName)
 						}
-						r := ftype.Results.List[0]
-						if len(r.Names) > 0 {
-							logx.Fatalf("method %s with named return list is not supported", methodName)
+						for i := 0; i < modelCount; i++ {
+							if len(ftype.Results.List[i].Names) > 0 {
+								logx.Fatalf("method %s with named return list is not supported", methodName)
+							}
 						}
-
-						name, isPtr := getReturnTypeName(r.Type)
-						g.data.ReturnResultMap[methodName] = struct {
-							Type  string
-							IsPtr bool
-						}{
-							Type:  name,
-							IsPtr: isPtr,
+						name, isPtr := getReturnTypeName(ftype.Results.List[0].Type)
+						g.data.ReturnResultMap[methodName] = returnModel{Type: name, IsPtr: isPtr}
+						if modelCount == 2 {
+							name, isPtr = getReturnTypeName(ftype.Results.List[1].Type)
+							g.data.ReturnErrorMap[methodName] = returnModel{Type: name, IsPtr: isPtr}
 						}
 					}
 					g.data.ErrReturnMap[methodName] = strings.Repeat("nil, ", n-1) + "err"
 					g.data.DefaultHeaders[methodName] = methodDefaultHeaders(
-						g.data.ReturnResultMap[methodName].Type != "",
+						g.data.ReturnResultMap[methodName].Type != "" || g.data.ReturnErrorMap[methodName].Type != "",
 						g.data.BodyParamMap[methodName] != "",
 					)
 

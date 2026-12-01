@@ -83,7 +83,7 @@ var goldens_rest = []Golden{
 	{
 		cmd: "shoot http -type=Client",
 		names: []string{
-			"rest.shoothttp.client.go",
+			"httpc.shoothttp.client.go",
 		},
 	},
 }
@@ -163,7 +163,7 @@ func TestShootEnum_Golden(t *testing.T) {
 }
 
 func TestShootHTTP_Golden(t *testing.T) {
-	const codedir = "./test/restclient"
+	const codedir = "./test/httpc"
 	g := goldie.New(t,
 		goldie.WithFixtureDir(datadir),
 	)

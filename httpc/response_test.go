@@ -20,7 +20,7 @@ func (r *trackingReadCloser) Close() error {
 }
 
 func TestDefaultMaxResponseSize(t *testing.T) {
-	conf := shoot.NewWith[ClientConf, *ClientConf]()
+	conf := shoot.NewWith[Conf, *Conf]()
 	if conf.MaxResponseSize() != "10m" {
 		t.Fatalf("MaxResponseSize() = %q", conf.MaxResponseSize())
 	}
@@ -48,6 +48,12 @@ func TestResponseParsedBody(t *testing.T) {
 	}
 	if got := response.String(); got != "body" {
 		t.Fatalf("String() = %q, want %q", got, "body")
+	}
+	if response.Raw() != raw {
+		t.Fatal("Raw() did not return the underlying response")
+	}
+	if (*Response)(nil).Raw() != nil {
+		t.Fatal("nil Response Raw() = non-nil")
 	}
 	if got := response.StatusCode(); got != http.StatusOK {
 		t.Fatalf("StatusCode() = %d, want %d", got, http.StatusOK)
