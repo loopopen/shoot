@@ -108,8 +108,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/loopopen/shoot/clients/nethttp"
 	"github.com/loopopen/shoot/httpc"
-	shoothttp "github.com/loopopen/shoot/clients/http"
 )
 
 type User struct {
@@ -133,8 +133,8 @@ type Client interface {
 }
 
 func Example() error {
-	client := httpc.NewClient[Client](
-		httpc.WithClient(shoothttp.New(nil)),
+	client := httpc.New[Client](
+		httpc.WithClient(nethttp.New(nil)),
 		httpc.BaseURL("https://api.example.com"),
 		httpc.Timeout("3s"),
 		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
@@ -173,11 +173,11 @@ func Example() error {
   `WithoutDefaultRetryConditions`
 * 使用 `WithRequestModifier` 自定义修改 `httpc.Request`
 
-`httpc.WithClient` 用于选择运行时实现。标准库适配器位于 `clients/http`：
+`httpc.WithClient` 用于选择运行时实现。标准库适配器位于 `clients/nethttp`：
 
 ```go
-client := httpc.NewClient[Client](
-	httpc.WithClient(shoothttp.New(&http.Client{})),
+client := httpc.New[Client](
+	httpc.WithClient(nethttp.New(&http.Client{})),
 	httpc.BaseURL("https://api.example.com"),
 )
 ```
@@ -187,7 +187,7 @@ middleware、hook、debug 日志、trace 和自动编解码仍然有效：
 
 ```go
 restyClient := resty.New().SetDebug(true)
-client := httpc.NewClient[Client](
+client := httpc.New[Client](
 	httpc.WithClient(shootresty.New(restyClient)),
 	httpc.BaseURL("https://api.example.com"),
 )
@@ -198,7 +198,7 @@ client := httpc.NewClient[Client](
 
 ```go
 reqClient := req.C().EnableDebugLog()
-client := httpc.NewClient[Client](
+client := httpc.New[Client](
 	httpc.WithClient(shootreq.New(reqClient)),
 	httpc.BaseURL("https://api.example.com"),
 )

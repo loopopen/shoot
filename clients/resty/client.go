@@ -10,7 +10,6 @@ import (
 
 	goResty "github.com/go-resty/resty/v2"
 	"github.com/loopopen/shoot/httpc"
-	"github.com/loopopen/shoot/middleware"
 )
 
 // Client executes semantic shoot requests through Resty's high-level request
@@ -105,7 +104,7 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
-		err = &middleware.MaxResponseBytesError{Limit: b.limit}
+		err = &httpc.MaxResponseBytesError{Limit: b.limit}
 	}
 	return n, err
 }

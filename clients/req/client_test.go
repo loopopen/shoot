@@ -11,7 +11,6 @@ import (
 
 	goReq "github.com/imroc/req/v3"
 	"github.com/loopopen/shoot/httpc"
-	"github.com/loopopen/shoot/middleware"
 )
 
 func TestClientUsesReqPipeline(t *testing.T) {
@@ -111,7 +110,7 @@ func TestClientResponseLimit(t *testing.T) {
 		URL:              server.URL,
 		MaxResponseBytes: 4,
 	})
-	var limitErr *middleware.MaxResponseBytesError
+	var limitErr *httpc.MaxResponseBytesError
 	if !errors.As(err, &limitErr) || limitErr.Limit != 4 {
 		t.Fatalf("error = %v", err)
 	}
@@ -171,7 +170,7 @@ func TestClientStreamResponseLimit(t *testing.T) {
 	}
 	body, err := io.ReadAll(resp.RawResponse.Body)
 	_ = resp.RawResponse.Body.Close()
-	var limitErr *middleware.MaxResponseBytesError
+	var limitErr *httpc.MaxResponseBytesError
 	if !errors.As(err, &limitErr) || limitErr.Limit != 4 {
 		t.Fatalf("error = %v", err)
 	}

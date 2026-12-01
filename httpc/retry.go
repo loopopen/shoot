@@ -28,7 +28,7 @@ const (
 // every attempt and the waits between them. The returned response body stays
 // open; closing it cancels the winning attempt. The caller still cancels the
 // overall deadline with Call.Cancel.
-func Do(client ClientIface, req *Request, base RetryConfig, call call) (*Response, error) {
+func Do(client ClientIface, req *Request, base RetryConf, call call) (*Response, error) {
 	if client == nil {
 		return nil, errors.New("retry: client must not be nil")
 	}
@@ -36,7 +36,7 @@ func Do(client ClientIface, req *Request, base RetryConfig, call call) (*Respons
 		return nil, errors.New("retry: request must not be nil")
 	}
 
-	policy := ResolveRetry(base, call)
+	policy := resolveRetryPolicy(base, call.retryOverrides)
 	parent := req.Context
 	if parent == nil {
 		parent = context.Background()
@@ -97,7 +97,7 @@ func attemptContext(parent context.Context, timeout time.Duration) (context.Cont
 	return context.WithTimeout(parent, timeout)
 }
 
-func shouldRetry(resp *http.Response, err error, policy RetryConfig) bool {
+func shouldRetry(resp *http.Response, err error, policy RetryConf) bool {
 	if !policy.DisableDefaults && defaultRetryCondition(resp, err) {
 		return true
 	}
@@ -146,7 +146,7 @@ func defaultRetryCondition(resp *http.Response, err error) bool {
 		(code >= http.StatusInternalServerError && code != http.StatusNotImplemented)
 }
 
-func waitBeforeRetry(parent context.Context, resp *http.Response, cause error, attempt int, policy RetryConfig) error {
+func waitBeforeRetry(parent context.Context, resp *http.Response, cause error, attempt int, policy RetryConf) error {
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func waitBeforeRetry(parent context.Context, resp *http.Response, cause error, a
 	}
 }
 
-func nextDelay(resp *http.Response, err error, attempt int, policy RetryConfig) (time.Duration, error) {
+func nextDelay(resp *http.Response, err error, attempt int, policy RetryConf) (time.Duration, error) {
 	if delay, ok := retryAfter(resp); ok {
 		return delay, nil
 	}

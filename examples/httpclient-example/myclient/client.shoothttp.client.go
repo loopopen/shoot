@@ -9,16 +9,16 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/loopopen/shoot/httpc"
+	shoothttpc "github.com/loopopen/shoot/httpc"
 )
 
 type client struct {
-	conf             *httpc.ClientConf
+	conf             *shoothttpc.ClientConf
 	defaultTimeout   time.Duration
 	maxResponseBytes int64
 }
 
-func (_c *client) Get(ctx context.Context, key string, opts ...httpc.RequestOption) (*KV, *httpc.Response, error) {
+func (_c *client) Get(ctx context.Context, key string, opts ...shoothttpc.RequestOption) (*KV, *shoothttpc.Response, error) {
 	path_ := "/get"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
@@ -26,7 +26,7 @@ func (_c *client) Get(ctx context.Context, key string, opts ...httpc.RequestOpti
 	}
 	var r_ KV
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "GET",
 		URL:              url_,
@@ -43,15 +43,15 @@ func (_c *client) Get(ctx context.Context, key string, opts ...httpc.RequestOpti
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Authorization", "Basic dXNlcm5hbWU6cGFzc3dvcmQ=")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout, opts...)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout, opts...)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return nil, response_, err
@@ -59,14 +59,14 @@ func (_c *client) Get(ctx context.Context, key string, opts ...httpc.RequestOpti
 	return &r_, response_, nil
 }
 
-func (_c *client) Set(ctx context.Context, kv *KV, opts ...httpc.RequestOption) (*httpc.Response, error) {
+func (_c *client) Set(ctx context.Context, kv *KV, opts ...shoothttpc.RequestOption) (*shoothttpc.Response, error) {
 	path_ := "/set"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "POST",
 		URL:              url_,
@@ -81,15 +81,15 @@ func (_c *client) Set(ctx context.Context, kv *KV, opts ...httpc.RequestOption) 
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Authorization", "Basic dXNlcm5hbWU6cGFzc3dvcmQ=")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout, opts...)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout, opts...)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -97,14 +97,14 @@ func (_c *client) Set(ctx context.Context, kv *KV, opts ...httpc.RequestOption) 
 	return response_, nil
 }
 
-func (_c *client) Download(ctx context.Context) (*httpc.StreamResponse, error) {
+func (_c *client) Download(ctx context.Context) (*shoothttpc.StreamResponse, error) {
 	path_ := "/download"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context: ctx_,
 		Method:  "GET",
 		URL:     url_,
@@ -118,15 +118,15 @@ func (_c *client) Download(ctx context.Context) (*httpc.StreamResponse, error) {
 	}
 	req_.Header.Set("Authorization", "Basic dXNlcm5hbWU6cGFzc3dvcmQ=")
 	req_.Header.Set("Content-Type", "application/zip")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.StreamResponse
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.StreamResponse
 	if resp_ != nil {
-		response_ = httpc.NewStreamResponse(resp_.RawResponse, call_.Cancel)
+		response_ = shoothttpc.NewStreamResponse(resp_.RawResponse, call_.Cancel)
 		call_.Disarm()
 	}
 	if err != nil {
@@ -139,12 +139,12 @@ func (_c *client) Download(ctx context.Context) (*httpc.StreamResponse, error) {
 func (_c *client) ShootHTTP() { /*noop*/ }
 
 func init() {
-	httpc.Register(func(conf httpc.ClientConf) Client {
+	shoothttpc.Register(func(conf shoothttpc.ClientConf) Client {
 		timeout, err := time.ParseDuration(conf.Timeout())
 		if err != nil {
 			panic(err)
 		}
-		maxResponseBytes, err := httpc.ParseByteSize(conf.MaxResponseSize())
+		maxResponseBytes, err := shoothttpc.ParseByteSize(conf.MaxResponseSize())
 		if err != nil {
 			panic(err)
 		}

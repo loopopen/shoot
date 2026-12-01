@@ -33,7 +33,7 @@ type ClientConf struct {
 	//@def="10m"
 	maxResponseSize string
 	defaultHeaders  map[string]string
-	retry           RetryConfig
+	retry           RetryConf
 	_client         ClientIface
 }
 
@@ -49,14 +49,14 @@ var (
 
 // WithRetry sets the client-level retry policy. Request options can override
 // the count, wait, strategy, idempotency, and conditions for one call.
-func WithRetry(cfg RetryConfig) shoot.Option[ClientConf, *ClientConf] {
+func WithRetry(cfg RetryConf) shoot.Option[ClientConf, *ClientConf] {
 	return func(r *ClientConf) {
 		r.retry = cfg
 	}
 }
 
 // WithClient selects the runtime HTTP client implementation used by generated
-// HTTP clients. Implementations are provided by clients/http, clients/resty,
+// HTTP clients. Implementations are provided by clients/nethttp, clients/resty,
 // and other adapter packages.
 func WithClient(client ClientIface) shoot.Option[ClientConf, *ClientConf] {
 	return func(r *ClientConf) {
@@ -88,8 +88,8 @@ func Register[T Client[T]](ctor func(ClientConf) T) {
 	ctorRegistry[typ] = ctor
 }
 
-// NewClient creates a new instance of type T that implements the Client interface.
-func NewClient[T Client[T]](opts ...shoot.Option[ClientConf, *ClientConf]) T {
+// New creates a new instance of type T that implements the Client interface.
+func New[T Client[T]](opts ...shoot.Option[ClientConf, *ClientConf]) T {
 	typ := reflect.TypeOf((*T)(nil))
 	conf := shoot.NewWith(opts...)
 	if conf.Client() == nil {

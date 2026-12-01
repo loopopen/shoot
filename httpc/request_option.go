@@ -20,10 +20,9 @@ type RequestOption interface {
 	apply(*requestOptions) error
 }
 
-type requestOptions struct {
-	request            *Request
-	timeout            time.Duration
-	deadline           *time.Time
+// retryOverrides records retry settings explicitly overridden for one call.
+// Pointer fields distinguish an unset option from an explicit zero value.
+type retryOverrides struct {
 	retryCount         *int
 	retryWait          *time.Duration
 	retryMaxWait       *time.Duration
@@ -33,18 +32,19 @@ type requestOptions struct {
 	retryConditions    []RetryCondition
 }
 
+type requestOptions struct {
+	request  *Request
+	timeout  time.Duration
+	deadline *time.Time
+	retryOverrides
+}
+
 // call is the resolved per-request policy produced by ApplyRequestOptions.
 // Cancel releases the overall deadline. Per-attempt timeouts are applied by Do.
 type call struct {
-	cancel             func()
-	attemptTimeout     time.Duration
-	retryCount         *int
-	retryWait          *time.Duration
-	retryMaxWait       *time.Duration
-	allowNonIdempotent *bool
-	disableDefaults    *bool
-	retryStrategy      RetryDelayStrategy
-	retryConditions    []RetryCondition
+	cancel         func()
+	attemptTimeout time.Duration
+	retryOverrides
 }
 
 // Cancel releases the overall deadline set by WithDeadline.
@@ -91,31 +91,25 @@ func ApplyRequestOptions(req *Request, defaultTimeout time.Duration, options ...
 	if req.Query == nil {
 		req.Query = make(url.Values)
 	}
-	config := &requestOptions{
+	opts := &requestOptions{
 		request: req,
 		timeout: defaultTimeout,
 	}
-	for _, option := range options {
-		if option == nil {
+	for _, o := range options {
+		if o == nil {
 			continue
 		}
-		if err := option.apply(config); err != nil {
+		if err := o.apply(opts); err != nil {
 			return call{}, err
 		}
 	}
 
 	call := call{
-		attemptTimeout:     config.timeout,
-		retryCount:         config.retryCount,
-		retryWait:          config.retryWait,
-		retryMaxWait:       config.retryMaxWait,
-		allowNonIdempotent: config.allowNonIdempotent,
-		disableDefaults:    config.disableDefaults,
-		retryStrategy:      config.retryStrategy,
-		retryConditions:    config.retryConditions,
+		attemptTimeout: opts.timeout,
+		retryOverrides: opts.retryOverrides,
 	}
-	if config.deadline != nil {
-		ctx, cancel := context.WithDeadline(req.Context, *config.deadline)
+	if opts.deadline != nil {
+		ctx, cancel := context.WithDeadline(req.Context, *opts.deadline)
 		req.Context = ctx
 		call.cancel = cancel
 	}

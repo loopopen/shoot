@@ -43,7 +43,7 @@ func TestDoRetriesIdempotentRequest(t *testing.T) {
 	}
 	defer call.Cancel()
 
-	resp, err := Do(retryClient(client), req, RetryConfig{
+	resp, err := Do(retryClient(client), req, RetryConf{
 		Count:    1,
 		Strategy: RetryConstantDelay(0),
 	}, call)
@@ -70,7 +70,7 @@ func TestDoDoesNotRetryWithoutPolicy(t *testing.T) {
 		}, nil
 	})}
 	req := newRetryRequest(t, http.MethodGet, nil)
-	resp, err := Do(retryClient(client), req, RetryConfig{}, call{})
+	resp, err := Do(retryClient(client), req, RetryConf{}, call{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestDoSkipsNonIdempotentMethod(t *testing.T) {
 		}, nil
 	})}
 	req := newRetryRequest(t, http.MethodPost, bytes.NewReader([]byte(`{}`)))
-	resp, err := Do(retryClient(client), req, RetryConfig{Count: 2, Strategy: RetryConstantDelay(0)}, call{})
+	resp, err := Do(retryClient(client), req, RetryConf{Count: 2, Strategy: RetryConstantDelay(0)}, call{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestDoAllowsNonIdempotentOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := Do(retryClient(client), req, RetryConfig{}, call)
+	resp, err := Do(retryClient(client), req, RetryConf{}, call)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestDoClosesAbandonedResponseBeforeRetry(t *testing.T) {
 	})}
 
 	req := newRetryRequest(t, http.MethodGet, nil)
-	resp, err := Do(retryClient(client), req, RetryConfig{Count: 1, Strategy: RetryConstantDelay(0)}, call{})
+	resp, err := Do(retryClient(client), req, RetryConf{Count: 1, Strategy: RetryConstantDelay(0)}, call{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestDoHonorsParentContextDuringBackoff(t *testing.T) {
 	req := newRetryRequest(t, http.MethodGet, nil)
 	req.Context = ctx
 	start := time.Now()
-	resp, err := Do(retryClient(client), req, RetryConfig{Count: 1, Strategy: RetryConstantDelay(300 * time.Millisecond)}, call{})
+	resp, err := Do(retryClient(client), req, RetryConf{Count: 1, Strategy: RetryConstantDelay(300 * time.Millisecond)}, call{})
 	elapsed := time.Since(start)
 	if resp != nil && resp.RawResponse.Body != nil {
 		resp.RawResponse.Body.Close()
@@ -205,7 +205,7 @@ func TestDoUsesFreshAttemptTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	_, err = Do(retryClient(client), req, RetryConfig{Count: 1, Strategy: RetryConstantDelay(0)}, call)
+	_, err = Do(retryClient(client), req, RetryConf{Count: 1, Strategy: RetryConstantDelay(0)}, call)
 	elapsed := time.Since(start)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want deadline exceeded", err)
@@ -239,7 +239,7 @@ func TestDoParentDeadlineBoundsRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	_, err = Do(retryClient(client), req, RetryConfig{Count: 5, Strategy: RetryConstantDelay(0)}, call)
+	_, err = Do(retryClient(client), req, RetryConf{Count: 5, Strategy: RetryConstantDelay(0)}, call)
 	elapsed := time.Since(start)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want deadline exceeded", err)
@@ -271,7 +271,7 @@ func TestDoHonorsRetryAfter(t *testing.T) {
 	})}
 	req := newRetryRequest(t, http.MethodGet, nil)
 	start := time.Now()
-	resp, err := Do(retryClient(client), req, RetryConfig{
+	resp, err := Do(retryClient(client), req, RetryConf{
 		Count:    1,
 		Strategy: RetryConstantDelay(time.Hour),
 	}, call{})
@@ -305,7 +305,7 @@ func TestDoUserConditionAndNotImplemented(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := Do(retryClient(client), req, RetryConfig{Count: 1, Strategy: RetryConstantDelay(0)}, call)
+		resp, err := Do(retryClient(client), req, RetryConf{Count: 1, Strategy: RetryConstantDelay(0)}, call)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -322,7 +322,7 @@ func TestDoUserConditionAndNotImplemented(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusNotImplemented, Body: io.NopCloser(strings.NewReader("x")), Header: make(http.Header)}, nil
 		})}
 		req := newRetryRequest(t, http.MethodGet, nil)
-		resp, err := Do(retryClient(client), req, RetryConfig{Count: 2, Strategy: RetryConstantDelay(0)}, call{})
+		resp, err := Do(retryClient(client), req, RetryConf{Count: 2, Strategy: RetryConstantDelay(0)}, call{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -346,7 +346,7 @@ func TestDoDoesNotRetryPermanentErrors(t *testing.T) {
 			return nil, cause
 		})}
 		req := newRetryRequest(t, http.MethodGet, nil)
-		_, err := Do(retryClient(client), req, RetryConfig{Count: 3, Strategy: RetryConstantDelay(0)}, call{})
+		_, err := Do(retryClient(client), req, RetryConf{Count: 3, Strategy: RetryConstantDelay(0)}, call{})
 		if err == nil {
 			t.Fatal("expected error")
 		}

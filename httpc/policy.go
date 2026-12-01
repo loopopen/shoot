@@ -13,11 +13,11 @@ type RetryCondition func(resp *http.Response, err error) bool
 // attempt is the 1-based index of the attempt that just failed.
 type RetryDelayStrategy func(resp *http.Response, err error, attempt int) (time.Duration, error)
 
-// RetryConfig is the client-level retry policy. Count is the number of
+// RetryConf is the client-level retry policy. Count is the number of
 // additional attempts, so the total number of attempts is Count + 1.
 // A zero Count disables retries. POST and PATCH are not retried unless
 // AllowNonIdempotent is set.
-type RetryConfig struct {
+type RetryConf struct {
 	Count              int
 	Wait               time.Duration
 	MaxWait            time.Duration
@@ -34,32 +34,32 @@ func RetryConstantDelay(delay time.Duration) RetryDelayStrategy {
 	}
 }
 
-// ResolveRetry overlays one call's request options onto the client retry policy.
-func ResolveRetry(base RetryConfig, call call) RetryConfig {
+// resolveRetryPolicy overlays one call's retry options onto the client policy.
+func resolveRetryPolicy(base RetryConf, overrides retryOverrides) RetryConf {
 	policy := base
-	if call.retryCount != nil {
-		policy.Count = *call.retryCount
+	if overrides.retryCount != nil {
+		policy.Count = *overrides.retryCount
 	}
 	if policy.Count < 0 {
 		policy.Count = 0
 	}
-	if call.retryWait != nil {
-		policy.Wait = *call.retryWait
+	if overrides.retryWait != nil {
+		policy.Wait = *overrides.retryWait
 	}
-	if call.retryMaxWait != nil {
-		policy.MaxWait = *call.retryMaxWait
+	if overrides.retryMaxWait != nil {
+		policy.MaxWait = *overrides.retryMaxWait
 	}
-	if call.allowNonIdempotent != nil {
-		policy.AllowNonIdempotent = *call.allowNonIdempotent
+	if overrides.allowNonIdempotent != nil {
+		policy.AllowNonIdempotent = *overrides.allowNonIdempotent
 	}
-	if call.disableDefaults != nil {
-		policy.DisableDefaults = *call.disableDefaults
+	if overrides.disableDefaults != nil {
+		policy.DisableDefaults = *overrides.disableDefaults
 	}
-	if call.retryStrategy != nil {
-		policy.Strategy = call.retryStrategy
+	if overrides.retryStrategy != nil {
+		policy.Strategy = overrides.retryStrategy
 	}
-	if len(call.retryConditions) > 0 {
-		policy.Conditions = append(append([]RetryCondition{}, call.retryConditions...), policy.Conditions...)
+	if len(overrides.retryConditions) > 0 {
+		policy.Conditions = append(append([]RetryCondition{}, overrides.retryConditions...), policy.Conditions...)
 	}
 	return policy
 }

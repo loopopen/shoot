@@ -11,7 +11,7 @@ import (
 )
 
 runtimeClient := req.C().EnableDebugLog()
-client := httpc.NewClient[API](
+client := httpc.New[API](
 	httpc.WithClient(shootreq.New(runtimeClient)),
 	httpc.BaseURL("https://api.example.com"),
 )

@@ -7,16 +7,15 @@ import (
 	"io"
 	"net/http"
 
-	goReq "github.com/imroc/req/v3"
+	imrocreq "github.com/imroc/req/v3"
 	"github.com/loopopen/shoot/httpc"
-	"github.com/loopopen/shoot/middleware"
 )
 
 // Client executes semantic shoot requests through Req's high-level request
 // pipeline, including Req middleware, authentication, retries, debugging,
 // tracing, automatic encoding and decoding, and configured transport behavior.
 type Client struct {
-	client   *goReq.Client
+	client   *imrocreq.Client
 	limitKey *responseLimitKey
 }
 
@@ -26,9 +25,9 @@ type responseLimitKey struct{ marker byte }
 
 // New constructs a Req adapter. The supplied client is used directly so its
 // configured middleware and transport behavior remain active.
-func New(client *goReq.Client) *Client {
+func New(client *imrocreq.Client) *Client {
 	if client == nil {
-		client = goReq.C()
+		client = imrocreq.C()
 	}
 	adapter := &Client{
 		client:   client,
@@ -39,7 +38,7 @@ func New(client *goReq.Client) *Client {
 }
 
 // ReqClient returns the wrapped Req client.
-func (c *Client) ReqClient() *goReq.Client {
+func (c *Client) ReqClient() *imrocreq.Client {
 	if c == nil {
 		return nil
 	}
@@ -90,7 +89,7 @@ func (c *Client) Do(req *httpc.Request) (*httpc.Response, error) {
 	return result, err
 }
 
-func setHeaders(req *goReq.Request, headers http.Header) {
+func setHeaders(req *imrocreq.Request, headers http.Header) {
 	for name, values := range headers {
 		for i, value := range values {
 			if i == 0 {
@@ -107,7 +106,7 @@ func (c *Client) installResponseLimit() {
 		return
 	}
 	key := c.limitKey
-	c.client.GetTransport().WrapRoundTripFunc(func(next http.RoundTripper) goReq.HttpRoundTripFunc {
+	c.client.GetTransport().WrapRoundTripFunc(func(next http.RoundTripper) imrocreq.HttpRoundTripFunc {
 		return func(req *http.Request) (*http.Response, error) {
 			resp, err := next.RoundTrip(req)
 			if err != nil || resp == nil || resp.Body == nil {
@@ -137,7 +136,7 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
-		err = &middleware.MaxResponseBytesError{Limit: b.limit}
+		err = &httpc.MaxResponseBytesError{Limit: b.limit}
 	}
 	return n, err
 }

@@ -67,7 +67,7 @@ func (g *Generator) cookClient(typeName string) {
 
 					doc := field.Doc.Text()
 					methodName := field.Names[0].Name
-					g.data.SigMap[methodName] = methodSignature(field) //full signature
+					g.data.SigMap[methodName] = strings.ReplaceAll(methodSignature(field), "httpc.", "shoothttpc.") // full signature
 					g.data.MethodHeadersMap[methodName] = parseHeaders(doc, g.flags.sign)
 
 					if field.Doc == nil {
@@ -515,7 +515,7 @@ func rejectQueryFlagValue(key string, hasValue bool) error {
 	return nil
 }
 
-// queryOptLiteral is the Go expression for *query.Option, or "" when the
+// queryOptLiteral is the Go expression for *shootquery.Option, or "" when the
 // field keeps the plain Query.Set encoding. Slices and arrays always use
 // SetQuery so elements are repeated instead of printed as one value.
 func (t queryTag) queryOptLiteral(list bool) string {
@@ -524,25 +524,25 @@ func (t queryTag) queryOptLiteral(list bool) string {
 	}
 	var opts []string
 	if t.DateFormat != "" {
-		opts = append(opts, "query.DateFormat("+strconv.Quote(t.DateFormat)+")")
+		opts = append(opts, "shootquery.DateFormat("+strconv.Quote(t.DateFormat)+")")
 	}
 	if t.Unix {
-		opts = append(opts, "query.Unix(true)")
+		opts = append(opts, "shootquery.Unix(true)")
 	}
 	if t.UnixMilli {
-		opts = append(opts, "query.UnixMilli(true)")
+		opts = append(opts, "shootquery.UnixMilli(true)")
 	}
 	if t.UTC {
-		opts = append(opts, "query.Utc(true)")
+		opts = append(opts, "shootquery.Utc(true)")
 	}
 	if t.CSV {
-		opts = append(opts, "query.Csv(true)")
+		opts = append(opts, "shootquery.Csv(true)")
 	}
 	if t.OmitEmpty {
-		opts = append(opts, "query.OmitEmpty(true)")
+		opts = append(opts, "shootquery.OmitEmpty(true)")
 	}
 	if len(opts) == 0 {
-		return "new(query.Option)"
+		return "new(shootquery.Option)"
 	}
-	return "new(query.Option).With(" + strings.Join(opts, ", ") + ")"
+	return "new(shootquery.Option).With(" + strings.Join(opts, ", ") + ")"
 }

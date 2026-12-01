@@ -1,5 +1,5 @@
-// Package http adapts net/http to the internal HTTP client SPI.
-package http
+// Package nethttp adapts net/http to the internal HTTP client SPI.
+package nethttp
 
 import (
 	"bytes"
@@ -8,24 +8,24 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	nethttp "net/http"
+	"mime"
+	"net/http"
 	"strings"
 
 	"github.com/loopopen/shoot/httpc"
-	"github.com/loopopen/shoot/middleware"
 )
 
 // Option configures a standard-library client adapter.
 type Option func(*options)
 
 type options struct {
-	middlewares []middleware.Middleware
+	middlewares []Middleware
 	logging     bool
 }
 
 // WithMiddleware adds a RoundTripper middleware around the client's existing
 // transport. Middlewares run in the order supplied.
-func WithMiddleware(m middleware.Middleware) Option {
+func WithMiddleware(m Middleware) Option {
 	return func(o *options) {
 		if m != nil {
 			o.middlewares = append(o.middlewares, m)
@@ -40,21 +40,24 @@ func WithLogging() Option {
 
 // Client executes semantic shoot requests with net/http.
 type Client struct {
-	client *nethttp.Client
+	client *http.Client
 }
 
 var _ httpc.ClientIface = (*Client)(nil)
 
 // New constructs an adapter. The supplied http.Client is shallow-copied before
 // its transport is wrapped, so the caller's client is not mutated.
-func New(client *nethttp.Client, opts ...Option) *Client {
+func New(client *http.Client, opts ...Option) *Client {
+	if client == nil {
+		client = http.DefaultClient
+	}
 	clone := *client
 	transport := clone.Transport
 	if transport == nil {
-		if defaultTransport, ok := nethttp.DefaultTransport.(*nethttp.Transport); ok {
+		if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
 			transport = defaultTransport.Clone()
 		} else {
-			transport = nethttp.DefaultTransport
+			transport = http.DefaultTransport
 		}
 	}
 	config := new(options)
@@ -67,14 +70,14 @@ func New(client *nethttp.Client, opts ...Option) *Client {
 		transport = config.middlewares[i](transport)
 	}
 	if config.logging {
-		transport = middleware.LoggingMiddleware(transport)
+		transport = loggingMiddleware(transport)
 	}
 	clone.Transport = transport
 	return &Client{client: &clone}
 }
 
 // HTTPClient exposes the adapter's underlying cloned client.
-func (c *Client) HTTPClient() *nethttp.Client {
+func (c *Client) HTTPClient() *http.Client {
 	if c == nil {
 		return nil
 	}
@@ -84,10 +87,10 @@ func (c *Client) HTTPClient() *nethttp.Client {
 // Do implements the internal HTTP client SPI.
 func (c *Client) Do(req *httpc.Request) (*httpc.Response, error) {
 	if c == nil || c.client == nil {
-		return nil, errors.New("shoot/http: client must not be nil")
+		return nil, errors.New("shoot/nethttp: client must not be nil")
 	}
 	if req == nil {
-		return nil, errors.New("shoot/http: request must not be nil")
+		return nil, errors.New("shoot/nethttp: request must not be nil")
 	}
 
 	body, err := encodeBody(req.Body)
@@ -98,7 +101,7 @@ func (c *Client) Do(req *httpc.Request) (*httpc.Response, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	httpReq, err := nethttp.NewRequestWithContext(ctx, req.Method, req.URL, body)
+	httpReq, err := http.NewRequestWithContext(ctx, req.Method, req.URL, body)
 	if err != nil {
 		return nil, err
 	}
@@ -135,12 +138,26 @@ func (c *Client) Do(req *httpc.Request) (*httpc.Response, error) {
 	if closeErr != nil {
 		return response, closeErr
 	}
-	if req.Result != nil && len(response.Body) > 0 {
+	// Result describes a successful JSON response. Error responses and successful
+	// non-JSON responses must remain undecoded so callers can inspect their raw
+	// body, status, and headers.
+	if req.Result != nil && len(response.Body) > 0 &&
+		raw.StatusCode >= http.StatusOK && raw.StatusCode < http.StatusMultipleChoices &&
+		isJSONContentType(raw.Header.Get("Content-Type")) {
 		if err := json.Unmarshal(response.Body, req.Result); err != nil {
-			return response, err
+			return response, fmt.Errorf("shoot/nethttp: decode response body: %w", err)
 		}
 	}
 	return response, nil
+}
+
+func isJSONContentType(value string) bool {
+	mediaType, _, err := mime.ParseMediaType(value)
+	if err != nil {
+		return false
+	}
+	mediaType = strings.ToLower(mediaType)
+	return mediaType == "application/json" || mediaType == "text/json" || strings.HasSuffix(mediaType, "+json")
 }
 
 func encodeBody(body any) (io.Reader, error) {
@@ -156,13 +173,13 @@ func encodeBody(body any) (io.Reader, error) {
 	default:
 		encoded, err := json.Marshal(value)
 		if err != nil {
-			return nil, fmt.Errorf("shoot/http: encode request body: %w", err)
+			return nil, fmt.Errorf("shoot/nethttp: encode request body: %w", err)
 		}
 		return bytes.NewReader(encoded), nil
 	}
 }
 
-func readBody(resp *nethttp.Response, limit int64) ([]byte, error) {
+func readBody(resp *http.Response, limit int64) ([]byte, error) {
 	if resp.Body == nil {
 		return nil, nil
 	}
@@ -170,14 +187,14 @@ func readBody(resp *nethttp.Response, limit int64) ([]byte, error) {
 		return io.ReadAll(resp.Body)
 	}
 	if resp.ContentLength > limit {
-		return nil, &middleware.MaxResponseBytesError{Limit: limit}
+		return nil, &httpc.MaxResponseBytesError{Limit: limit}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return body, err
 	}
 	if int64(len(body)) > limit {
-		return body[:limit], &middleware.MaxResponseBytesError{Limit: limit}
+		return body[:limit], &httpc.MaxResponseBytesError{Limit: limit}
 	}
 	return body, nil
 }

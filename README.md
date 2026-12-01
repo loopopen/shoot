@@ -110,8 +110,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/loopopen/shoot/clients/nethttp"
 	"github.com/loopopen/shoot/httpc"
-	shoothttp "github.com/loopopen/shoot/clients/http"
 )
 
 type User struct {
@@ -135,8 +135,8 @@ type Client interface {
 }
 
 func Example() error {
-	client := httpc.NewClient[Client](
-		httpc.WithClient(shoothttp.New(nil)),
+	client := httpc.New[Client](
+		httpc.WithClient(nethttp.New(nil)),
 		httpc.BaseURL("https://api.example.com"),
 		httpc.Timeout("3s"),
 		httpc.DefaultHeaders(map[string]string{"X-App": "example"}),
@@ -176,12 +176,12 @@ be named; placing it last is recommended. Available options are:
   `WithoutDefaultRetryConditions`
 * `WithRequestModifier` for custom `httpc.Request` mutations
 
-`httpc.WithClient` selects the runtime implementation. Use `clients/http` for
+`httpc.WithClient` selects the runtime implementation. Use `clients/nethttp` for
 the standard library:
 
 ```go
-client := httpc.NewClient[Client](
-	httpc.WithClient(shoothttp.New(&http.Client{})),
+client := httpc.New[Client](
+	httpc.WithClient(nethttp.New(&http.Client{})),
 	httpc.BaseURL("https://api.example.com"),
 )
 ```
@@ -192,7 +192,7 @@ encoding and decoding remain active:
 
 ```go
 restyClient := resty.New().SetDebug(true)
-client := httpc.NewClient[Client](
+client := httpc.New[Client](
 	httpc.WithClient(shootresty.New(restyClient)),
 	httpc.BaseURL("https://api.example.com"),
 )
@@ -204,7 +204,7 @@ and decoding, and transport behavior:
 
 ```go
 reqClient := req.C().EnableDebugLog()
-client := httpc.NewClient[Client](
+client := httpc.New[Client](
 	httpc.WithClient(shootreq.New(reqClient)),
 	httpc.BaseURL("https://api.example.com"),
 )

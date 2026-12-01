@@ -7,7 +7,7 @@ import (
 )
 
 // NewClientConf constructs a new instance of type ClientConf
-func NewClientConf(baseUrl string, timeout string, maxResponseSize string, defaultHeaders map[string]string, retry RetryConfig) *ClientConf {
+func NewClientConf(baseUrl string, timeout string, maxResponseSize string, defaultHeaders map[string]string, retry RetryConf) *ClientConf {
 	return &ClientConf{
 		baseURL:         baseUrl,
 		timeout:         timeout,
@@ -55,7 +55,7 @@ func DefaultHeaders(defaultHeaders_ map[string]string) shoot.Option[ClientConf, 
 }
 
 // Retry is a configuration for the filed retry
-func Retry(retry_ RetryConfig) shoot.Option[ClientConf, *ClientConf] {
+func Retry(retry_ RetryConf) shoot.Option[ClientConf, *ClientConf] {
 	return func(c *ClientConf) {
 		c.retry = retry_
 	}
@@ -88,7 +88,7 @@ func (c *ClientConf) DefaultHeaders() map[string]string {
 }
 
 // Retry gets the value of field retry
-func (c *ClientConf) Retry() RetryConfig {
+func (c *ClientConf) Retry() RetryConf {
 	return c.retry
 }
 
@@ -113,7 +113,7 @@ func (c *ClientConf) SetDefaultHeaders(defaultHeaders_ map[string]string) {
 }
 
 // SetRetry sets the value of field retry
-func (c *ClientConf) SetRetry(retry_ RetryConfig) {
+func (c *ClientConf) SetRetry(retry_ RetryConf) {
 	c.retry = retry_
 }
 
@@ -123,7 +123,7 @@ type ClientConfGetter interface {
 	Timeout() string
 	MaxResponseSize() string
 	DefaultHeaders() map[string]string
-	Retry() RetryConfig
+	Retry() RetryConf
 }
 
 // ClientConfSetter is write-only interface for ClientConf type
@@ -132,7 +132,7 @@ type ClientConfSetter interface {
 	SetTimeout(string)
 	SetMaxResponseSize(string)
 	SetDefaultHeaders(map[string]string)
-	SetRetry(RetryConfig)
+	SetRetry(RetryConf)
 }
 
 // ShootNew exists solely to fulfill the NewShooter interface contract

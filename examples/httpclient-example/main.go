@@ -7,13 +7,12 @@ import (
 	"net/http"
 	"time"
 
-	shoothttp "github.com/loopopen/shoot/clients/http"
+	"github.com/loopopen/shoot/clients/nethttp"
 	"github.com/loopopen/shoot/httpc"
-	"github.com/loopopen/shoot/middleware"
 )
 
-func WaitMiddeleware(next http.RoundTripper) http.RoundTripper {
-	return middleware.RoundTripper(func(req *http.Request) (*http.Response, error) {
+func Wait(next http.RoundTripper) http.RoundTripper {
+	return nethttp.RoundTripper(func(req *http.Request) (*http.Response, error) {
 		time.Sleep(time.Second)
 		return next.RoundTrip(req)
 	})
@@ -22,17 +21,17 @@ func WaitMiddeleware(next http.RoundTripper) http.RoundTripper {
 func main() {
 	startServer()
 
-	myC := httpc.NewClient[myclient.Client](
+	myC := httpc.New[myclient.Client](
 		httpc.WithClient(
-			shoothttp.New(
+			nethttp.New(
 				&http.Client{},
-				shoothttp.WithLogging(),
-				shoothttp.WithMiddleware(WaitMiddeleware),
+				nethttp.WithLogging(),
+				nethttp.WithMiddleware(Wait),
 			)),
 		httpc.BaseURL("http://localhost:8080"),
 		httpc.Timeout("0ms"),
-		httpc.WithRetry(httpc.RetryConfig{
-			Count: 3,
+		httpc.WithRetry(httpc.RetryConf{
+			Count: 30,
 		}),
 	)
 

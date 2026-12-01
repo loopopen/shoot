@@ -139,9 +139,9 @@ func TestTemplateDefaultHeaders(t *testing.T) {
 	data.SetPackageName("client")
 	data.MethodList = []string{"Get", "Set", "Download"}
 	data.SigMap = map[string]string{
-		"Get":      "Get(ctx context.Context) (*KV, *httpc.Response, error)",
-		"Set":      "Set(ctx context.Context, kv *KV) (*httpc.Response, error)",
-		"Download": "Download(ctx context.Context) (*httpc.StreamResponse, error)",
+		"Get":      "Get(ctx context.Context) (*KV, *shoothttpc.Response, error)",
+		"Set":      "Set(ctx context.Context, kv *KV) (*shoothttpc.Response, error)",
+		"Download": "Download(ctx context.Context) (*shoothttpc.StreamResponse, error)",
 	}
 	data.HTTPMethodMap = map[string]string{"Get": "GET", "Set": "POST", "Download": "GET"}
 	data.PathMap = map[string]string{"Get": "/get", "Set": "/set", "Download": "/download"}
@@ -242,10 +242,10 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	data.SetPackageName("client")
 	data.MethodList = []string{"GetUser", "QueryDict", "Raw", "Values"}
 	data.SigMap = map[string]string{
-		"GetUser":   "GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *httpc.Response, error)",
-		"QueryDict": "QueryDict(ctx context.Context, params *map[string]string) (*QueryUsersResp, *httpc.Response, error)",
+		"GetUser":   "GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *shoothttpc.Response, error)",
+		"QueryDict": "QueryDict(ctx context.Context, params *map[string]string) (*QueryUsersResp, *shoothttpc.Response, error)",
 		"Raw":       "Raw(ctx context.Context) (*http.Response, error)",
-		"Values":    "Values(ctx context.Context, req QueryReq) ([]User, *httpc.Response, error)",
+		"Values":    "Values(ctx context.Context, req QueryReq) ([]User, *shoothttpc.Response, error)",
 	}
 	data.HTTPMethodMap = map[string]string{
 		"GetUser": "GET", "QueryDict": "GET", "Raw": "GET", "Values": "GET",
@@ -449,7 +449,7 @@ func TestHandleStructSkipsQueryDash(t *testing.T) {
 	if _, ok := g.data.AliasMap["QueryBooks"]["req.Ignore"]; ok {
 		t.Fatal("ignored field was given a query alias")
 	}
-	if lit := g.data.QueryOptMap["QueryBooks"]["req.Language()"]; lit != "new(query.Option).With(query.OmitEmpty(true))" {
+	if lit := g.data.QueryOptMap["QueryBooks"]["req.Language()"]; lit != "new(shootquery.Option).With(shootquery.OmitEmpty(true))" {
 		t.Fatalf("language encoding = %q", lit)
 	}
 	if _, ok := g.data.QueryOptMap["QueryBooks"]["req.PageSize"]; ok {
@@ -475,9 +475,9 @@ func TestHandleStructQueryEncoding(t *testing.T) {
 	}
 	got := g.data.QueryOptMap["Search"]
 	want := map[string]string{
-		"req.PubDate": `new(query.Option).With(query.DateFormat("2006-01-02"), query.OmitEmpty(true))`,
-		"req.IDs":     "new(query.Option).With(query.Csv(true))",
-		"req.When":    "new(query.Option).With(query.Unix(true), query.Utc(true))",
+		"req.PubDate": `new(shootquery.Option).With(shootquery.DateFormat("2006-01-02"), shootquery.OmitEmpty(true))`,
+		"req.IDs":     "new(shootquery.Option).With(shootquery.Csv(true))",
+		"req.When":    "new(shootquery.Option).With(shootquery.Unix(true), shootquery.Utc(true))",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("encoding = %#v, want %#v", got, want)
@@ -529,7 +529,7 @@ func TestTemplateQueryEncoding(t *testing.T) {
 	data.SetTypeName("Client")
 	data.SetPackageName("client")
 	data.MethodList = []string{"Search"}
-	data.SigMap = map[string]string{"Search": "Search(ctx context.Context, req SearchReq) (*httpc.Response, error)"}
+	data.SigMap = map[string]string{"Search": "Search(ctx context.Context, req SearchReq) (*shoothttpc.Response, error)"}
 	data.HTTPMethodMap = map[string]string{"Search": "GET"}
 	data.PathMap = map[string]string{"Search": "/search"}
 	data.BodyHTTPMethods = []string{"POST", "PUT", "PATCH"}
@@ -542,8 +542,8 @@ func TestTemplateQueryEncoding(t *testing.T) {
 	}}
 	data.IsParamPtrMap = map[string]map[string]bool{"Search": {"pageIdx": true}}
 	data.QueryOptMap = map[string]map[string]string{"Search": {
-		"req.Language()": "new(query.Option).With(query.OmitEmpty(true))",
-		"req.IDs":        "new(query.Option).With(query.Csv(true))",
+		"req.Language()": "new(shootquery.Option).With(shootquery.OmitEmpty(true))",
+		"req.IDs":        "new(shootquery.Option).With(shootquery.Csv(true))",
 	}}
 	data.ErrReturnMap = map[string]string{"Search": "nil, err"}
 	data.DefaultHeaders = map[string]map[string]string{}
@@ -560,12 +560,12 @@ func TestTemplateQueryEncoding(t *testing.T) {
 	assertNoBlankLinesInFunctions(t, src)
 	body := methodSrc(t, src, "Search")
 	for _, line := range []string{
-		`if err := query.SetQuery(req_.Query, "lang", req.Language(), new(query.Option).With(query.OmitEmpty(true))); err != nil {`,
+		`if err := shootquery.SetQuery(req_.Query, "lang", req.Language(), new(shootquery.Option).With(shootquery.OmitEmpty(true))); err != nil {`,
 		`return nil, err`,
 		`req_.Query.Set("page_size", fmt.Sprintf("%v", req.PageSize))`,
 		`if pageIdx != nil {`,
 		`req_.Query.Set("page_idx", fmt.Sprintf("%v", *pageIdx))`,
-		`if err := query.SetQuery(req_.Query, "id", req.IDs, new(query.Option).With(query.Csv(true))); err != nil {`,
+		`if err := shootquery.SetQuery(req_.Query, "id", req.IDs, new(shootquery.Option).With(shootquery.Csv(true))); err != nil {`,
 	} {
 		if !strings.Contains(body, line) {
 			t.Fatalf("Search missing %s\n%s", line, body)

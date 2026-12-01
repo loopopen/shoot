@@ -11,7 +11,7 @@ import (
 )
 
 runtimeClient := resty.New().SetDebug(true)
-client := httpc.NewClient[API](
+client := httpc.New[API](
 	httpc.WithClient(shootresty.New(runtimeClient)),
 	httpc.BaseURL("https://api.example.com"),
 )

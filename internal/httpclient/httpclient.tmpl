@@ -3,11 +3,12 @@
 package {{.PackageName}}
 
 import (
-	"github.com/loopopen/shoot/httpc"
+	shoothttpc "github.com/loopopen/shoot/httpc"
+	shootquery "github.com/loopopen/shoot/httpc/query"
 )
 
 type {{camelCase .TypeName}} struct {
-	conf             *httpc.ClientConf
+	conf             *shoothttpc.ClientConf
 	defaultTimeout   time.Duration
 	maxResponseBytes int64
 }
@@ -55,7 +56,7 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	{{- else}}
 	ctx_ := context.Background()
 	{{- end}}
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context: ctx_,
 		Method: "{{$httpmethod}}",
 		URL: url_,
@@ -83,7 +84,7 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	{{- end}}
 	{{- $opt := index (index $.QueryOptMap $item) $key}}
 	{{- if $opt}}
-	if err := query.SetQuery(req_.Query, "{{$alias}}", {{$key}}, {{$opt}}); err != nil {
+	if err := shootquery.SetQuery(req_.Query, "{{$alias}}", {{$key}}, {{$opt}}); err != nil {
 		return {{$errret}}
 	}
 	{{- else if index $isPtrMap $key}}
@@ -127,25 +128,25 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	req_.Header.Set("{{$key}}", "{{$value}}")
 	{{- end}}
 	{{- if $requestOptions}}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout, {{$requestOptions}}...)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout, {{$requestOptions}}...)
 	{{- else}}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	{{- end}}
 	if err != nil {
 		return {{$errret}}
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
 	{{- if $streamResponse}}
-	var response_ *httpc.StreamResponse
+	var response_ *shoothttpc.StreamResponse
 	if resp_ != nil {
-		response_ = httpc.NewStreamResponse(resp_.RawResponse, call_.Cancel)
+		response_ = shoothttpc.NewStreamResponse(resp_.RawResponse, call_.Cancel)
 		call_.Disarm()
 	}
 	{{- else if $wrappedResponse}}
-	var response_ *httpc.Response
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	{{- else}}
 	var response_ *http.Response
@@ -174,12 +175,12 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 func (_c *{{camelCase .TypeName}}) ShootHTTP() { /*noop*/ }
 
 func init() {
-	httpc.Register(func(conf httpc.ClientConf) {{.TypeName}} {
+	shoothttpc.Register(func(conf shoothttpc.ClientConf) {{.TypeName}} {
 		timeout, err := time.ParseDuration(conf.Timeout())
 		if err != nil {
 			panic(err)
 		}
-		maxResponseBytes, err := httpc.ParseByteSize(conf.MaxResponseSize())
+		maxResponseBytes, err := shoothttpc.ParseByteSize(conf.MaxResponseSize())
 		if err != nil {
 			panic(err)
 		}

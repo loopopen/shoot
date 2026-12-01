@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/loopopen/shoot/httpc"
+	shoothttpc "github.com/loopopen/shoot/httpc"
 )
 
 type client struct {
-	conf             *httpc.ClientConf
+	conf             *shoothttpc.ClientConf
 	defaultTimeout   time.Duration
 	maxResponseBytes int64
 }
 
-func (_c *client) UpdateUser1(ctx context.Context, id int, user User) (*httpc.Response, error) {
+func (_c *client) UpdateUser1(ctx context.Context, id int, user User) (*shoothttpc.Response, error) {
 	path_ := "/users/{id}"
 	path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(id)), 1)
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
@@ -28,7 +28,7 @@ func (_c *client) UpdateUser1(ctx context.Context, id int, user User) (*httpc.Re
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "PUT",
 		URL:              url_,
@@ -42,15 +42,15 @@ func (_c *client) UpdateUser1(ctx context.Context, id int, user User) (*httpc.Re
 	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
 		req_.Header.Set(headerName_, headerValue_)
 	}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -58,7 +58,7 @@ func (_c *client) UpdateUser1(ctx context.Context, id int, user User) (*httpc.Re
 	return response_, nil
 }
 
-func (_c *client) UpdateUser2(ctx context.Context, id int, user dto.User) (*httpc.Response, error) {
+func (_c *client) UpdateUser2(ctx context.Context, id int, user dto.User) (*shoothttpc.Response, error) {
 	path_ := "/users/{id}"
 	path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(id)), 1)
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
@@ -66,7 +66,7 @@ func (_c *client) UpdateUser2(ctx context.Context, id int, user dto.User) (*http
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "PUT",
 		URL:              url_,
@@ -80,15 +80,15 @@ func (_c *client) UpdateUser2(ctx context.Context, id int, user dto.User) (*http
 	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
 		req_.Header.Set(headerName_, headerValue_)
 	}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -96,14 +96,14 @@ func (_c *client) UpdateUser2(ctx context.Context, id int, user dto.User) (*http
 	return response_, nil
 }
 
-func (_c *client) PostNoBody() (*httpc.Response, error) {
+func (_c *client) PostNoBody() (*shoothttpc.Response, error) {
 	path_ := "/ping"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
 		return nil, err
 	}
 	ctx_ := context.Background()
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "POST",
 		URL:              url_,
@@ -116,15 +116,15 @@ func (_c *client) PostNoBody() (*httpc.Response, error) {
 	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
 		req_.Header.Set(headerName_, headerValue_)
 	}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -132,14 +132,14 @@ func (_c *client) PostNoBody() (*httpc.Response, error) {
 	return response_, nil
 }
 
-func (_c *client) SetEnabled(ctx context.Context, enabled bool) (*httpc.Response, error) {
+func (_c *client) SetEnabled(ctx context.Context, enabled bool) (*shoothttpc.Response, error) {
 	path_ := "/enabled"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "POST",
 		URL:              url_,
@@ -153,15 +153,15 @@ func (_c *client) SetEnabled(ctx context.Context, enabled bool) (*httpc.Response
 	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
 		req_.Header.Set(headerName_, headerValue_)
 	}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -169,7 +169,7 @@ func (_c *client) SetEnabled(ctx context.Context, enabled bool) (*httpc.Response
 	return response_, nil
 }
 
-func (_c *client) ReplaceLabels(ctx context.Context, id int, labels map[string]string) (*httpc.Response, error) {
+func (_c *client) ReplaceLabels(ctx context.Context, id int, labels map[string]string) (*shoothttpc.Response, error) {
 	path_ := "/users/{id}/labels"
 	path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(id)), 1)
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
@@ -177,7 +177,7 @@ func (_c *client) ReplaceLabels(ctx context.Context, id int, labels map[string]s
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "PATCH",
 		URL:              url_,
@@ -191,15 +191,15 @@ func (_c *client) ReplaceLabels(ctx context.Context, id int, labels map[string]s
 	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
 		req_.Header.Set(headerName_, headerValue_)
 	}
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -211,12 +211,12 @@ func (_c *client) ReplaceLabels(ctx context.Context, id int, labels map[string]s
 func (_c *client) ShootHTTP() { /*noop*/ }
 
 func init() {
-	httpc.Register(func(conf httpc.ClientConf) Client {
+	shoothttpc.Register(func(conf shoothttpc.ClientConf) Client {
 		timeout, err := time.ParseDuration(conf.Timeout())
 		if err != nil {
 			panic(err)
 		}
-		maxResponseBytes, err := httpc.ParseByteSize(conf.MaxResponseSize())
+		maxResponseBytes, err := shoothttpc.ParseByteSize(conf.MaxResponseSize())
 		if err != nil {
 			panic(err)
 		}

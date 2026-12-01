@@ -11,17 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/loopopen/shoot/httpc"
-	"github.com/loopopen/shoot/httpc/query"
+	shoothttpc "github.com/loopopen/shoot/httpc"
+	shootquery "github.com/loopopen/shoot/httpc/query"
 )
 
 type client struct {
-	conf             *httpc.ClientConf
+	conf             *shoothttpc.ClientConf
 	defaultTimeout   time.Duration
 	maxResponseBytes int64
 }
 
-func (_c *client) GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *httpc.Response, error) {
+func (_c *client) GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *shoothttpc.Response, error) {
 	path_ := "/users/{id}"
 	path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(userID)), 1)
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
@@ -30,7 +30,7 @@ func (_c *client) GetUser(ctx context.Context, userID string, pageSize int, page
 	}
 	var r_ User
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "GET",
 		URL:              url_,
@@ -50,15 +50,15 @@ func (_c *client) GetUser(ctx context.Context, userID string, pageSize int, page
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Tenant-Id", "123")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return nil, response_, err
@@ -66,7 +66,7 @@ func (_c *client) GetUser(ctx context.Context, userID string, pageSize int, page
 	return &r_, response_, nil
 }
 
-func (_c *client) QueryUsers(ctx context.Context, req dto.QueryUsersReq) (*dto.QueryUsersResp, *httpc.Response, error) {
+func (_c *client) QueryUsers(ctx context.Context, req dto.QueryUsersReq) (*dto.QueryUsersResp, *shoothttpc.Response, error) {
 	path_ := "/users"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
@@ -74,7 +74,7 @@ func (_c *client) QueryUsers(ctx context.Context, req dto.QueryUsersReq) (*dto.Q
 	}
 	var r_ dto.QueryUsersResp
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "POST",
 		URL:              url_,
@@ -91,15 +91,15 @@ func (_c *client) QueryUsers(ctx context.Context, req dto.QueryUsersReq) (*dto.Q
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Tenant-Id", "123")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return nil, response_, err
@@ -107,7 +107,7 @@ func (_c *client) QueryUsers(ctx context.Context, req dto.QueryUsersReq) (*dto.Q
 	return &r_, response_, nil
 }
 
-func (_c *client) QueryBooks(ctx context.Context, req dto.QueryBooksReq) (*dto.QueryBooksResp, *httpc.Response, error) {
+func (_c *client) QueryBooks(ctx context.Context, req dto.QueryBooksReq) (*dto.QueryBooksResp, *shoothttpc.Response, error) {
 	path_ := "/books"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
@@ -115,7 +115,7 @@ func (_c *client) QueryBooks(ctx context.Context, req dto.QueryBooksReq) (*dto.Q
 	}
 	var r_ dto.QueryBooksResp
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "GET",
 		URL:              url_,
@@ -127,12 +127,12 @@ func (_c *client) QueryBooks(ctx context.Context, req dto.QueryBooksReq) (*dto.Q
 		MaxResponseBytes: _c.maxResponseBytes,
 	}
 	req_.Query.Set("name", fmt.Sprintf("%v", req.Name()))
-	if err := query.SetQuery(req_.Query, "lang", req.Language(), new(query.Option).With(query.OmitEmpty(true))); err != nil {
+	if err := shootquery.SetQuery(req_.Query, "lang", req.Language(), new(shootquery.Option).With(shootquery.OmitEmpty(true))); err != nil {
 		return nil, nil, err
 	}
 	req_.Query.Set("page_size", fmt.Sprintf("%v", req.PageSize))
 	req_.Query.Set("pageIndex", fmt.Sprintf("%v", req.PageIndex))
-	if err := query.SetQuery(req_.Query, "pubDate", req.PubDate, new(query.Option).With(query.DateFormat("2006-01-02"))); err != nil {
+	if err := shootquery.SetQuery(req_.Query, "pubDate", req.PubDate, new(shootquery.Option).With(shootquery.DateFormat("2006-01-02"))); err != nil {
 		return nil, nil, err
 	}
 	req_.Header.Set("Accept", "application/json")
@@ -140,15 +140,15 @@ func (_c *client) QueryBooks(ctx context.Context, req dto.QueryBooksReq) (*dto.Q
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Tenant-Id", "123")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return nil, response_, err
@@ -156,7 +156,7 @@ func (_c *client) QueryBooks(ctx context.Context, req dto.QueryBooksReq) (*dto.Q
 	return &r_, response_, nil
 }
 
-func (_c *client) QueryBooks0(ctx context.Context, req QueryBooksReq) (*dto.QueryBooksResp, *httpc.Response, error) {
+func (_c *client) QueryBooks0(ctx context.Context, req QueryBooksReq) (*dto.QueryBooksResp, *shoothttpc.Response, error) {
 	path_ := "/books"
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
 	if err != nil {
@@ -164,7 +164,7 @@ func (_c *client) QueryBooks0(ctx context.Context, req QueryBooksReq) (*dto.Quer
 	}
 	var r_ dto.QueryBooksResp
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "GET",
 		URL:              url_,
@@ -178,14 +178,14 @@ func (_c *client) QueryBooks0(ctx context.Context, req QueryBooksReq) (*dto.Quer
 	if req.Name() != nil {
 		req_.Query.Set("name", fmt.Sprintf("%v", *req.Name()))
 	}
-	if err := query.SetQuery(req_.Query, "lang", req.Language(), new(query.Option).With(query.OmitEmpty(true))); err != nil {
+	if err := shootquery.SetQuery(req_.Query, "lang", req.Language(), new(shootquery.Option).With(shootquery.OmitEmpty(true))); err != nil {
 		return nil, nil, err
 	}
 	req_.Query.Set("page_size", fmt.Sprintf("%v", req.PageSize))
 	if req.PageIndex != nil {
 		req_.Query.Set("pageIndex", fmt.Sprintf("%v", *req.PageIndex))
 	}
-	if err := query.SetQuery(req_.Query, "pub_date", req.PubDate, new(query.Option).With(query.DateFormat("2006-01-02"))); err != nil {
+	if err := shootquery.SetQuery(req_.Query, "pub_date", req.PubDate, new(shootquery.Option).With(shootquery.DateFormat("2006-01-02"))); err != nil {
 		return nil, nil, err
 	}
 	req_.Header.Set("Accept", "application/json")
@@ -193,15 +193,15 @@ func (_c *client) QueryBooks0(ctx context.Context, req QueryBooksReq) (*dto.Quer
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Tenant-Id", "123")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return nil, response_, err
@@ -209,7 +209,7 @@ func (_c *client) QueryBooks0(ctx context.Context, req QueryBooksReq) (*dto.Quer
 	return &r_, response_, nil
 }
 
-func (_c *client) QueryBooks2(ctx context.Context, groupID int, params map[string]interface{}) (*dto.Book, *httpc.Response, error) {
+func (_c *client) QueryBooks2(ctx context.Context, groupID int, params map[string]interface{}) (*dto.Book, *shoothttpc.Response, error) {
 	path_ := "/groups/{id}/books"
 	path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(groupID)), 1)
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
@@ -218,7 +218,7 @@ func (_c *client) QueryBooks2(ctx context.Context, groupID int, params map[strin
 	}
 	var r_ dto.Book
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "GET",
 		URL:              url_,
@@ -237,15 +237,15 @@ func (_c *client) QueryBooks2(ctx context.Context, groupID int, params map[strin
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Tenant-Id", "123")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return nil, response_, err
@@ -253,7 +253,7 @@ func (_c *client) QueryBooks2(ctx context.Context, groupID int, params map[strin
 	return &r_, response_, nil
 }
 
-func (_c *client) UpdateUser(ctx context.Context, id int, user User) (*httpc.Response, error) {
+func (_c *client) UpdateUser(ctx context.Context, id int, user User) (*shoothttpc.Response, error) {
 	path_ := "/users/{id}"
 	path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(id)), 1)
 	url_, err := url.JoinPath(_c.conf.BaseURL(), path_)
@@ -261,7 +261,7 @@ func (_c *client) UpdateUser(ctx context.Context, id int, user User) (*httpc.Res
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &httpc.Request{
+	req_ := &shoothttpc.Request{
 		Context:          ctx_,
 		Method:           "PUT",
 		URL:              url_,
@@ -276,15 +276,15 @@ func (_c *client) UpdateUser(ctx context.Context, id int, user User) (*httpc.Res
 		req_.Header.Set(headerName_, headerValue_)
 	}
 	req_.Header.Set("Tenant-Id", "123")
-	call_, err := httpc.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := shoothttpc.ApplyRequestOptions(req_, _c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer call_.Cancel()
-	resp_, err := httpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
-	var response_ *httpc.Response
+	resp_, err := shoothttpc.Do(_c.conf.Client(), req_, _c.conf.Retry(), call_)
+	var response_ *shoothttpc.Response
 	if resp_ != nil {
-		response_ = httpc.NewResponse(resp_.RawResponse, resp_.Body)
+		response_ = shoothttpc.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
 		return response_, err
@@ -296,12 +296,12 @@ func (_c *client) UpdateUser(ctx context.Context, id int, user User) (*httpc.Res
 func (_c *client) ShootHTTP() { /*noop*/ }
 
 func init() {
-	httpc.Register(func(conf httpc.ClientConf) Client {
+	shoothttpc.Register(func(conf shoothttpc.ClientConf) Client {
 		timeout, err := time.ParseDuration(conf.Timeout())
 		if err != nil {
 			panic(err)
 		}
-		maxResponseBytes, err := httpc.ParseByteSize(conf.MaxResponseSize())
+		maxResponseBytes, err := shoothttpc.ParseByteSize(conf.MaxResponseSize())
 		if err != nil {
 			panic(err)
 		}
