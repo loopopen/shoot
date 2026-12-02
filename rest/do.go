@@ -25,7 +25,7 @@ const (
 // including retry, come from conf and are overlaid with the per-call options
 // in call. Result and ErrorResult are decoded from the winning attempt only.
 //
-// call comes from ApplyRequestOptions. Its timeout is applied separately to
+// call comes from Request.Apply. Its timeout is applied separately to
 // each attempt. The request context bounds every attempt and the waits between
 // them. A streaming response body stays open; closing it cancels the winning
 // attempt.

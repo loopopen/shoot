@@ -21,7 +21,7 @@ type Conf struct {
 	defaultHeaders  map[string]string
 	retry           RetryPolicy
 	//@def=NewStdClient(nil)
-	adapter Client
+	adapter Executor
 }
 
 var (
@@ -29,9 +29,14 @@ var (
 	ctorRegistry = map[reflect.Type]any{}
 )
 
+// Client marks an interface for REST client generation.
+type Client interface {
+	ShootRest()
+}
+
 // Register associates a constructor function with a generated REST client.
-// The constructor must accept a Conf and return a concrete type that satisfies shoot.Rest.
-func Register[T shoot.Rest[T]](ctor func(Conf) T) {
+// The constructor must accept a Conf and return a concrete type that satisfies Client.
+func Register[T Client](ctor func(Conf) T) {
 	typ := reflect.TypeOf((*T)(nil))
 	ctorMu.Lock()
 	defer ctorMu.Unlock()
@@ -41,8 +46,8 @@ func Register[T shoot.Rest[T]](ctor func(Conf) T) {
 	ctorRegistry[typ] = ctor
 }
 
-// New creates a new instance of type T that implements shoot.Rest.
-func New[T shoot.Rest[T]](opts ...shoot.Option[Conf, *Conf]) T {
+// New creates a new instance of type T that implements Client.
+func New[T Client](opts ...shoot.Option[Conf, *Conf]) T {
 	typ := reflect.TypeOf((*T)(nil))
 	conf := shoot.NewWith(opts...)
 	ctorMu.RLock()
@@ -58,9 +63,9 @@ func New[T shoot.Rest[T]](opts ...shoot.Option[Conf, *Conf]) T {
 	return typedCtor(*conf)
 }
 
-// Client is the runtime boundary used by generated REST clients.
+// Executor is the runtime boundary used by generated REST clients.
 // Implementations translate a semantic Request into the native request model
 // of an HTTP library.
-type Client interface {
+type Executor interface {
 	Do(*Request) (*Response, error)
 }

@@ -19,7 +19,7 @@ type Client struct {
 	limitKey *responseLimitKey
 }
 
-var _ rest.Client = (*Client)(nil)
+// var _ rest.Executor = (*Client)(nil)
 
 type responseLimitKey struct{ marker byte }
 

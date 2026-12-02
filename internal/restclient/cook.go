@@ -49,7 +49,7 @@ func (g *Generator) cookClient(typeName string) {
 			ts, _ := n.(*ast.TypeSpec)
 			iface, _ := ts.Type.(*ast.InterfaceType)
 			for _, field := range iface.Methods.List {
-				//shoot.Rest[Client]
+				//rest.Client
 				//todo:
 				if len(field.Names) == 0 {
 					if field.Doc != nil {

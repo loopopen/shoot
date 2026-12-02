@@ -3,7 +3,6 @@ package myclient
 import (
 	"context"
 
-	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/rest"
 )
 
@@ -22,7 +21,7 @@ type Item struct {
 }
 
 type Client interface {
-	shoot.Rest[Client]
+	rest.Client
 
 	//@Post("/items")
 	CreateItem(ctx context.Context, item *Item) (*Item, *rest.Response, error)

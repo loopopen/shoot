@@ -110,7 +110,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/rest"
 )
 
@@ -121,7 +120,7 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.Rest[Client]
+	rest.Client
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
@@ -177,7 +176,7 @@ be named; placing it last is recommended. Available options are:
 
 `rest.New` uses `rest.NewStdClient(nil)` when `rest.Adapter` is omitted. The
 default implementation is part of `rest` and uses `net/http`. Pass a configured
-standard-library client or select another runtime with `rest.Client`:
+standard-library client or select another runtime with `rest.Executor`:
 
 ```go
 client := rest.New[Client](

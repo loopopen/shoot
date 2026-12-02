@@ -233,7 +233,7 @@ func TestStdClientRetryUsesRetryAfterBeforeDecodingResult(t *testing.T) {
 		Header:  make(http.Header),
 		Result:  &result,
 	}
-	call, err := ApplyRequestOptions(req, 0)
+	call, err := req.Apply(0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestStdClientRetryDecodesOnlyTheWinningBody(t *testing.T) {
 		Header:  make(http.Header),
 		Result:  &result,
 	}
-	call, err := ApplyRequestOptions(req, 0)
+	call, err := req.Apply(0)
 	if err != nil {
 		t.Fatal(err)
 	}

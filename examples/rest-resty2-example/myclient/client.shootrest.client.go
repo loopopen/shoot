@@ -5,7 +5,6 @@ package myclient
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -27,35 +26,28 @@ func (_c *client) CreateItem(ctx context.Context, item *Item) (*Item, *shootrest
 	}
 	var r_ Item
 	ctx_ := ctx
-	req_ := &shootrest.Request{
-		Context:          ctx_,
-		Method:           "POST",
-		URL:              url_,
-		Query:            make(url.Values),
-		Header:           make(http.Header),
-		Body:             item,
-		Result:           &r_,
-		Stream:           false,
-		MaxResponseBytes: _c.maxResponseBytes,
-	}
+	req_ := shootrest.NewRequest(ctx_, "POST", url_)
+	req_.Body = item
+	req_.Result = &r_
+	req_.MaxResponseBytes = _c.maxResponseBytes
 	req_.Header.Set("Accept", "application/json")
 	req_.Header.Set("Content-Type", "application/json")
-	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
-		req_.Header.Set(headerName_, headerValue_)
+	for k, v := range _c.conf.DefaultHeaders() {
+		req_.Header.Set(k, v)
 	}
-	call_, err := shootrest.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := req_.Apply(_c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	resp_, err := shootrest.Do(*_c.conf, req_, call_)
-	var response_ *shootrest.Response
+	var r__ *shootrest.Response
 	if resp_ != nil {
-		response_ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
+		r__ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
-		return nil, response_, err
+		return nil, r__, err
 	}
-	return &r_, response_, nil
+	return &r_, r__, nil
 }
 
 func (_c *client) GetItem(ctx context.Context, name string) (*Item, *shootrest.Response, error) {
@@ -67,34 +59,26 @@ func (_c *client) GetItem(ctx context.Context, name string) (*Item, *shootrest.R
 	}
 	var r_ Item
 	ctx_ := ctx
-	req_ := &shootrest.Request{
-		Context:          ctx_,
-		Method:           "GET",
-		URL:              url_,
-		Query:            make(url.Values),
-		Header:           make(http.Header),
-		Body:             nil,
-		Result:           &r_,
-		Stream:           false,
-		MaxResponseBytes: _c.maxResponseBytes,
-	}
+	req_ := shootrest.NewRequest(ctx_, "GET", url_)
+	req_.Result = &r_
+	req_.MaxResponseBytes = _c.maxResponseBytes
 	req_.Header.Set("Accept", "application/json")
-	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
-		req_.Header.Set(headerName_, headerValue_)
+	for k, v := range _c.conf.DefaultHeaders() {
+		req_.Header.Set(k, v)
 	}
-	call_, err := shootrest.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := req_.Apply(_c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	resp_, err := shootrest.Do(*_c.conf, req_, call_)
-	var response_ *shootrest.Response
+	var r__ *shootrest.Response
 	if resp_ != nil {
-		response_ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
+		r__ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
-		return nil, response_, err
+		return nil, r__, err
 	}
-	return &r_, response_, nil
+	return &r_, r__, nil
 }
 
 func (_c *client) Unstable(ctx context.Context) (*Item, *shootrest.Response, error) {
@@ -105,34 +89,26 @@ func (_c *client) Unstable(ctx context.Context) (*Item, *shootrest.Response, err
 	}
 	var r_ Item
 	ctx_ := ctx
-	req_ := &shootrest.Request{
-		Context:          ctx_,
-		Method:           "GET",
-		URL:              url_,
-		Query:            make(url.Values),
-		Header:           make(http.Header),
-		Body:             nil,
-		Result:           &r_,
-		Stream:           false,
-		MaxResponseBytes: _c.maxResponseBytes,
-	}
+	req_ := shootrest.NewRequest(ctx_, "GET", url_)
+	req_.Result = &r_
+	req_.MaxResponseBytes = _c.maxResponseBytes
 	req_.Header.Set("Accept", "application/json")
-	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
-		req_.Header.Set(headerName_, headerValue_)
+	for k, v := range _c.conf.DefaultHeaders() {
+		req_.Header.Set(k, v)
 	}
-	call_, err := shootrest.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := req_.Apply(_c.defaultTimeout)
 	if err != nil {
 		return nil, nil, err
 	}
 	resp_, err := shootrest.Do(*_c.conf, req_, call_)
-	var response_ *shootrest.Response
+	var r__ *shootrest.Response
 	if resp_ != nil {
-		response_ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
+		r__ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	if err != nil {
-		return nil, response_, err
+		return nil, r__, err
 	}
-	return &r_, response_, nil
+	return &r_, r__, nil
 }
 
 func (_c *client) Download(ctx context.Context) (*shootrest.StreamResponse, error) {
@@ -142,31 +118,24 @@ func (_c *client) Download(ctx context.Context) (*shootrest.StreamResponse, erro
 		return nil, err
 	}
 	ctx_ := ctx
-	req_ := &shootrest.Request{
-		Context: ctx_,
-		Method:  "GET",
-		URL:     url_,
-		Query:   make(url.Values),
-		Header:  make(http.Header),
-		Body:    nil,
-		Stream:  true,
+	req_ := shootrest.NewRequest(ctx_, "GET", url_)
+	req_.Stream = true
+	for k, v := range _c.conf.DefaultHeaders() {
+		req_.Header.Set(k, v)
 	}
-	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
-		req_.Header.Set(headerName_, headerValue_)
-	}
-	call_, err := shootrest.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := req_.Apply(_c.defaultTimeout)
 	if err != nil {
 		return nil, err
 	}
 	resp_, err := shootrest.Do(*_c.conf, req_, call_)
-	var response_ *shootrest.StreamResponse
+	var r__ *shootrest.StreamResponse
 	if resp_ != nil {
-		response_ = shootrest.NewStreamResponse(resp_.RawResponse)
+		r__ = shootrest.NewStreamResponse(resp_.RawResponse)
 	}
 	if err != nil {
-		return response_, err
+		return r__, err
 	}
-	return response_, nil
+	return r__, nil
 }
 
 // ShootRest marks the generated REST implementation.

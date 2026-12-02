@@ -37,7 +37,7 @@ func TestDoRetriesIdempotentRequest(t *testing.T) {
 	})}
 
 	req := newRetryRequest(t, http.MethodPut, bytes.NewReader([]byte(payload)))
-	call, err := ApplyRequestOptions(req, time.Second)
+	call, err := req.Apply(time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestDoAllowsNonIdempotentOverride(t *testing.T) {
 		}, nil
 	})}
 	req := newRetryRequest(t, http.MethodPost, nil)
-	call, err := ApplyRequestOptions(req, 0, WithAllowNonIdempotentRetry(), WithRetryCount(1), WithRetryStrategy(RetryConstantDelay(0)))
+	call, err := req.Apply(0, WithAllowNonIdempotentRetry(), WithRetryCount(1), WithRetryStrategy(RetryConstantDelay(0)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestDoUsesFreshAttemptTimeout(t *testing.T) {
 
 	req := newRetryRequest(t, http.MethodGet, nil)
 	const perAttempt = 40 * time.Millisecond
-	call, err := ApplyRequestOptions(req, perAttempt)
+	call, err := req.Apply(perAttempt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestDoParentDeadlineBoundsRetries(t *testing.T) {
 	defer cancel()
 	req := newRetryRequest(t, http.MethodGet, nil)
 	req.Context = parent
-	call, err := ApplyRequestOptions(req, time.Second)
+	call, err := req.Apply(time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestDoUserConditionAndNotImplemented(t *testing.T) {
 			return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader("x")), Header: make(http.Header)}, nil
 		})}
 		req := newRetryRequest(t, http.MethodGet, nil)
-		call, err := ApplyRequestOptions(req, 0, WithRetryCondition(func(resp *http.Response, err error) bool {
+		call, err := req.Apply(0, WithRetryCondition(func(resp *http.Response, err error) bool {
 			return err == nil && resp != nil && resp.StatusCode == http.StatusNotFound
 		}))
 		if err != nil {
@@ -412,7 +412,7 @@ type retryRoundTrip struct {
 	client *http.Client
 }
 
-func retryClient(client *http.Client) Client {
+func retryClient(client *http.Client) Executor {
 	return retryRoundTrip{client: client}
 }
 

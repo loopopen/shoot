@@ -194,10 +194,10 @@ func TestTemplateDefaultHeaders(t *testing.T) {
 	if !strings.Contains(download, `req_.Header.Set("Content-Type", "application/zip")`) {
 		t.Fatalf("Download missing explicit Content-Type:\n%s", download)
 	}
-	if !strings.Contains(download, "Stream: true") || strings.Contains(download, "MaxResponseBytes:") {
+	if !strings.Contains(download, "req_.Stream = true") || strings.Contains(download, "req_.MaxResponseBytes =") {
 		t.Fatalf("Download missing response-limit exemption:\n%s", download)
 	}
-	if !strings.Contains(get, "MaxResponseBytes: _c.maxResponseBytes") || !strings.Contains(set, "MaxResponseBytes: _c.maxResponseBytes") {
+	if !strings.Contains(get, "req_.MaxResponseBytes = _c.maxResponseBytes") || !strings.Contains(set, "req_.MaxResponseBytes = _c.maxResponseBytes") {
 		t.Fatalf("non-stream method exempts the response limit:\nget:\n%s\nset:\n%s", get, set)
 	}
 	assertNoBlankLinesInFunctions(t, src)
@@ -304,7 +304,7 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 		`req_.Query.Set("page_idx", fmt.Sprintf("%v", *pageIdx))`,
 		`req_.Header.Set("Accept", "application/json")`,
 		`req_.Header.Set("Tenant-Id", "123")`,
-		`return &r_, response_, nil`,
+		`return &r_, r__, nil`,
 	} {
 		if !strings.Contains(getUser, line) {
 			t.Fatalf("GetUser missing %s\n%s", line, getUser)
@@ -320,13 +320,13 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	}
 
 	rawFn := methodSrc(t, src, "Raw")
-	if !strings.Contains(rawFn, "response_.Body = io.NopCloser(bytes.NewReader(resp_.Body))") ||
+	if !strings.Contains(rawFn, "r__.Body = io.NopCloser(bytes.NewReader(resp_.Body))") ||
 		strings.Contains(rawFn, `Header.Set("Accept"`) {
 		t.Fatalf("Raw response:\n%s", rawFn)
 	}
 
 	values := methodSrc(t, src, "Values")
-	if !strings.Contains(values, "return r_, response_, nil") || strings.Contains(values, "return &r_") {
+	if !strings.Contains(values, "return r_, r__, nil") || strings.Contains(values, "return &r_") {
 		t.Fatalf("non-pointer result:\n%s", values)
 	}
 
@@ -334,20 +334,19 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	for _, line := range []string{
 		"var r_ User",
 		"var e_ APIError",
-		"ErrorResult:",
-		"&e_,",
-		"return nil, nil, response_, err",
-		`if response_ != nil && !response_.IsSuccess() {`,
-		`if len(resp_.Body) > 0 && shootrest.JSONContentType(response_.Header().Get("Content-Type")) {`,
-		"return nil, &e_, response_, nil",
-		"return nil, nil, response_, nil",
-		"return &r_, nil, response_, nil",
+		"req_.ErrorResult = &e_",
+		"return nil, nil, r__, err",
+		`if r__ != nil && !r__.IsSuccess() {`,
+		`if len(resp_.Body) > 0 && shootrest.JSONContentType(r__.Header().Get("Content-Type")) {`,
+		"return nil, &e_, r__, nil",
+		"return nil, nil, r__, nil",
+		"return &r_, nil, r__, nil",
 	} {
 		if !strings.Contains(failed, line) {
 			t.Fatalf("Failed missing %s\n%s", line, failed)
 		}
 	}
-	if strings.Contains(getUser, "ErrorResult:") {
+	if strings.Contains(getUser, "req_.ErrorResult =") {
 		t.Fatalf("shared result should leave ErrorResult unset:\n%s", getUser)
 	}
 }

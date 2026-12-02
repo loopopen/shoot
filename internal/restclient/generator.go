@@ -94,7 +94,7 @@ func (g *Generator) testNode(typeName string, node ast.Node) bool {
 		if obj == nil || obj.Pkg() == nil {
 			continue
 		}
-		if obj.Pkg().Path() == shoot.SelfPkgPath && obj.Name() == "Rest" {
+		if obj.Pkg().Path() == shoot.SelfPkgPath+"/rest" && obj.Name() == "Client" {
 			return true
 		}
 	}
