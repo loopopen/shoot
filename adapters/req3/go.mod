@@ -4,7 +4,7 @@ go 1.24.0
 
 require (
 	github.com/imroc/req/v3 v3.58.0
-	github.com/loopopen/shoot v1.2.0-beta.2
+	github.com/loopopen/shoot v1.2.0-beta.4
 )
 
 require (
