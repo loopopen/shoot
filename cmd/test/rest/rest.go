@@ -3,7 +3,6 @@ package restclient
 import (
 	"context"
 
-	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/cmd/test/rest/alias"
 	"github.com/loopopen/shoot/cmd/test/rest/dto"
 	"github.com/loopopen/shoot/rest"
@@ -33,7 +32,7 @@ type Resp[T any] struct {
 }
 
 type Client interface {
-	shoot.Rest[Client]
+	rest.Client
 
 	//@Get("/users/{id}")
 	//@alias={userID:id}

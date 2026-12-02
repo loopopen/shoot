@@ -64,24 +64,21 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	{{- else}}
 	ctx_ := context.Background()
 	{{- end}}
-	req_ := &shootrest.Request{
-		Context: ctx_,
-		Method: "{{$httpmethod}}",
-		URL: url_,
-		Query: make(url.Values),
-		Header: make(http.Header),
-		Body: {{$body}},
-		{{- if $result.Type}}
-		Result: &r_,
-		{{- end}}
-		{{- if $errModel.Type}}
-		ErrorResult: &e_,
-		{{- end}}
-		Stream: {{$streamResponse}},
-		{{- if not $streamResponse}}
-		MaxResponseBytes: _c.maxResponseBytes,
-		{{- end}}
-	}
+	req_ := shootrest.NewRequest(ctx_, "{{$httpmethod}}", url_)
+	{{- if ne $body "nil"}}
+	req_.Body = {{$body}}
+	{{- end}}
+	{{- if $result.Type}}
+	req_.Result = &r_
+	{{- end}}
+	{{- if $errModel.Type}}
+	req_.ErrorResult = &e_
+	{{- end}}
+	{{- if $streamResponse}}
+	req_.Stream = true
+	{{- else}}
+	req_.MaxResponseBytes = _c.maxResponseBytes
+	{{- end}}
 	{{- if not (in $httpmethod $.BodyHTTPMethods)}}
 	{{- $qs := index $.QueryParamsMap $item}}
 	{{- $qd := index $.QueryDictMap $item}}
@@ -129,8 +126,8 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	{{- with index $defaults "Content-Type"}}
 	req_.Header.Set("Content-Type", "{{.}}")
 	{{- end}}
-	for headerName_, headerValue_ := range _c.conf.DefaultHeaders() {
-		req_.Header.Set(headerName_, headerValue_)
+	for k, v := range _c.conf.DefaultHeaders() {
+		req_.Header.Set(k, v)
 	}
 	{{- range $key, $value := $.StaticHeaders}}
 	req_.Header.Set("{{$key}}", "{{$value}}")
@@ -139,63 +136,63 @@ func (_c *{{camelCase $.TypeName}}) {{index $.SigMap .}} {
 	req_.Header.Set("{{$key}}", "{{$value}}")
 	{{- end}}
 	{{- if $requestOptions}}
-	call_, err := shootrest.ApplyRequestOptions(req_, _c.defaultTimeout, {{$requestOptions}}...)
+	call_, err := req_.Apply(_c.defaultTimeout, {{$requestOptions}}...)
 	{{- else}}
-	call_, err := shootrest.ApplyRequestOptions(req_, _c.defaultTimeout)
+	call_, err := req_.Apply(_c.defaultTimeout)
 	{{- end}}
 	if err != nil {
 		return {{$errret}}
 	}
 	resp_, err := shootrest.Do(*_c.conf, req_, call_)
 	{{- if $streamResponse}}
-	var response_ *shootrest.StreamResponse
+	var r__ *shootrest.StreamResponse
 	if resp_ != nil {
-		response_ = shootrest.NewStreamResponse(resp_.RawResponse)
+		r__ = shootrest.NewStreamResponse(resp_.RawResponse)
 	}
 	{{- else if $wrappedResponse}}
-	var response_ *shootrest.Response
+	var r__ *shootrest.Response
 	if resp_ != nil {
-		response_ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
+		r__ = shootrest.NewResponse(resp_.RawResponse, resp_.Body)
 	}
 	{{- else}}
-	var response_ *http.Response
+	var r__ *http.Response
 	if resp_ != nil {
-		response_ = resp_.RawResponse
-		if response_ != nil {
-			response_.Body = io.NopCloser(bytes.NewReader(resp_.Body))
+		r__ = resp_.RawResponse
+		if r__ != nil {
+			r__.Body = io.NopCloser(bytes.NewReader(resp_.Body))
 		}
 	}
 	{{- end}}
 	if err != nil {
 		{{- if $errModel.Type}}
-		return nil, nil, response_, err
+		return nil, nil, r__, err
 		{{- else if $result.Type}}
-		return nil, response_, err
+		return nil, r__, err
 		{{- else}}
-		return response_, err
+		return r__, err
 		{{- end}}
 	}
 	{{- if $errModel.Type}}
 	{{- if $wrappedResponse}}
-	if response_ != nil && !response_.IsSuccess() {
-		if len(resp_.Body) > 0 && shootrest.JSONContentType(response_.Header().Get("Content-Type")) {
-			return nil, {{$errPtr}}e_, response_, nil
+	if r__ != nil && !r__.IsSuccess() {
+		if len(resp_.Body) > 0 && shootrest.JSONContentType(r__.Header().Get("Content-Type")) {
+			return nil, {{$errPtr}}e_, r__, nil
 		}
-		return nil, nil, response_, nil
+		return nil, nil, r__, nil
 	}
 	{{- else}}
-	if response_ != nil && (response_.StatusCode < 200 || response_.StatusCode >= 300) {
-		if len(resp_.Body) > 0 && shootrest.JSONContentType(response_.Header.Get("Content-Type")) {
-			return nil, {{$errPtr}}e_, response_, nil
+	if r__ != nil && (r__.StatusCode < 200 || r__.StatusCode >= 300) {
+		if len(resp_.Body) > 0 && shootrest.JSONContentType(r__.Header.Get("Content-Type")) {
+			return nil, {{$errPtr}}e_, r__, nil
 		}
-		return nil, nil, response_, nil
+		return nil, nil, r__, nil
 	}
 	{{- end}}
-	return {{$ptr}}r_, nil, response_, nil
+	return {{$ptr}}r_, nil, r__, nil
 	{{- else if not $result.Type}}
-	return response_, nil
+	return r__, nil
 	{{- else}}
-	return {{$ptr}}r_, response_, nil
+	return {{$ptr}}r_, r__, nil
 	{{- end}}
 }
 {{end}}

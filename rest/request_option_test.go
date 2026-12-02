@@ -21,7 +21,7 @@ func newRequest(t *testing.T) *Request {
 
 func applyOptions(t *testing.T, req *Request, options ...RequestOption) {
 	t.Helper()
-	_, err := ApplyRequestOptions(req, 0, options...)
+	_, err := req.Apply(0, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestWithCookies(t *testing.T) {
 
 func TestClientDefaultTimeoutStaysPerAttempt(t *testing.T) {
 	req := newRequest(t)
-	call, err := ApplyRequestOptions(req, time.Hour)
+	call, err := req.Apply(time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestClientDefaultTimeoutStaysPerAttempt(t *testing.T) {
 
 func TestRequestTimeoutOverridesClientDefault(t *testing.T) {
 	req := newRequest(t)
-	call, err := ApplyRequestOptions(req, time.Minute, WithTimeout(2*time.Hour))
+	call, err := req.Apply(time.Minute, WithTimeout(2*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestRequestTimeoutOverridesClientDefault(t *testing.T) {
 
 func TestRequestTimeoutCanDisableClientDefault(t *testing.T) {
 	req := newRequest(t)
-	call, err := ApplyRequestOptions(req, time.Minute, WithTimeout(0))
+	call, err := req.Apply(time.Minute, WithTimeout(0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestUpstreamContextCanExpireBeforeRequestTimeout(t *testing.T) {
 	defer cancelParent()
 	req := newRequest(t)
 	req.Context = parent
-	call, err := ApplyRequestOptions(req, time.Minute, WithTimeout(2*time.Hour))
+	call, err := req.Apply(time.Minute, WithTimeout(2*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,8 +165,7 @@ func TestUpstreamContextCanExpireBeforeRequestTimeout(t *testing.T) {
 func TestWithRequestModifierError(t *testing.T) {
 	req := newRequest(t)
 	wantErr := context.Canceled
-	_, err := ApplyRequestOptions(
-		req,
+	_, err := req.Apply(
 		0,
 		WithTimeout(time.Hour),
 		WithRequestModifier(func(*Request) error {
@@ -183,7 +182,7 @@ func TestWithRequestModifierError(t *testing.T) {
 
 func TestWithMaxResponseSize(t *testing.T) {
 	req := newRequest(t)
-	if _, err := ApplyRequestOptions(req, 0, WithMaxResponseSize("8")); err != nil {
+	if _, err := req.Apply(0, WithMaxResponseSize("8")); err != nil {
 		t.Fatal(err)
 	}
 	if req.MaxResponseBytes != 8 {
@@ -193,7 +192,14 @@ func TestWithMaxResponseSize(t *testing.T) {
 
 func TestWithMaxResponseSizeRejectsBadUnit(t *testing.T) {
 	req := newRequest(t)
-	if _, err := ApplyRequestOptions(req, 0, WithMaxResponseSize("20x")); err == nil {
+	if _, err := req.Apply(0, WithMaxResponseSize("20x")); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestApplyRejectsNilRequest(t *testing.T) {
+	var req *Request
+	if _, err := req.Apply(0); err == nil {
 		t.Fatal("expected error")
 	}
 }

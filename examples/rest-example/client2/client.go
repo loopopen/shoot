@@ -4,14 +4,13 @@ import (
 	"context"
 	"examples/restexample/client2/dto"
 
-	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/rest"
 )
 
 //go:generate go tool shoot rest -type=Client
 
 type Client interface {
-	shoot.Rest[Client]
+	rest.Client
 
 	//@Put("/users/{id}")
 	UpdateUser1(ctx context.Context, id int, user User) (*rest.Response, error)

@@ -108,7 +108,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/rest"
 )
 
@@ -119,7 +118,7 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.Rest[Client]
+	rest.Client
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}

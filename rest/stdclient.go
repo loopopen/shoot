@@ -11,10 +11,10 @@ import (
 	"strings"
 )
 
-var _ Client = (*StdClient)(nil)
+var _ Executor = (*StdClient)(nil)
 
 // StdClient executes REST requests with the standard library's net/http
-// client. It is the implementation used by New when no Client is configured.
+// client. It is the implementation used by New when no Executor is configured.
 type StdClient struct {
 	client *http.Client
 }

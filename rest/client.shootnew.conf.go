@@ -7,7 +7,7 @@ import (
 )
 
 // NewConf constructs a new instance of type Conf
-func NewConf(baseUrl string, timeout string, maxResponseSize string, defaultHeaders map[string]string, retry RetryPolicy, adapter Client) *Conf {
+func NewConf(baseUrl string, timeout string, maxResponseSize string, defaultHeaders map[string]string, retry RetryPolicy, adapter Executor) *Conf {
 	return &Conf{
 		baseURL:         baseUrl,
 		timeout:         timeout,
@@ -63,7 +63,7 @@ func Retry(retry_ RetryPolicy) shoot.Option[Conf, *Conf] {
 }
 
 // Adapter is a configuration for the filed adapter
-func Adapter(adapter_ Client) shoot.Option[Conf, *Conf] {
+func Adapter(adapter_ Executor) shoot.Option[Conf, *Conf] {
 	return func(c *Conf) {
 		c.adapter = adapter_
 	}
@@ -102,7 +102,7 @@ func (c *Conf) Retry() RetryPolicy {
 }
 
 // Adapter gets the value of field adapter
-func (c *Conf) Adapter() Client {
+func (c *Conf) Adapter() Executor {
 	return c.adapter
 }
 
@@ -113,7 +113,7 @@ type ConfGetter interface {
 	MaxResponseSize() string
 	DefaultHeaders() map[string]string
 	Retry() RetryPolicy
-	Adapter() Client
+	Adapter() Executor
 }
 
 // ShootNew exists solely to fulfill the NewShooter interface contract

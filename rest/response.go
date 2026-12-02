@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// Response is the normalized response returned by a Client. Body is
+// Response is the normalized response returned by an Executor. Body is
 // populated for buffered calls. For streaming calls RawResponse.Body remains
 // open and Body is nil.
 type Response struct {

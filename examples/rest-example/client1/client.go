@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot"
 	"github.com/loopopen/shoot/rest"
 )
 
@@ -40,7 +39,7 @@ type QueryBooksReq struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.Rest[Client]
+	rest.Client
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size},{pageIdx:page_idx}

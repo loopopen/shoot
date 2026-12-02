@@ -3,7 +3,7 @@ package rest
 import "testing"
 
 type defaultClientAPI interface {
-	ShootRest()
+	Client
 }
 
 type defaultClientAPIImpl struct {
