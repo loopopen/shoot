@@ -13,7 +13,11 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+// SubCmd is the shoot subcommand name.
 const SubCmd = "enum"
+
+// Usage is the flag summary printed by shoot.
+const Usage = "[-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]"
 
 //go:embed enumer.tmpl
 var tmplTxt string

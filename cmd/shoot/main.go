@@ -14,13 +14,15 @@ import (
 	"github.com/loopopen/shoot/internal/restclient"
 	"github.com/loopopen/shoot/internal/shoot"
 	"github.com/loopopen/shoot/internal/tools/logx"
+	"github.com/loopopen/shoot/internal/xwag"
 )
 
 var subCmdMap = map[string]string{
-	constructor.SubCmd: "[-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
-	enumer.SubCmd:      "[-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
-	restclient.SubCmd:  "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
-	mapper.SubCmd:      "[-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<->|<-|<->>] [-comment=<on|off|force>] [-gorm] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]",
+	constructor.SubCmd: constructor.Usage,
+	enumer.SubCmd:      enumer.Usage,
+	restclient.SubCmd:  restclient.Usage,
+	mapper.SubCmd:      mapper.Usage,
+	xwag.SubCmd:        xwag.Usage,
 }
 
 func main() {
@@ -36,6 +38,7 @@ func main() {
 			enumer.SubCmd,
 			restclient.SubCmd,
 			mapper.SubCmd,
+			xwag.SubCmd,
 		} {
 			log.Printf("%s %s\n", sc, subCmdMap[sc])
 			log.Println()
@@ -55,6 +58,12 @@ func main() {
 	if subCmd == "version" {
 		fmt.Println(shoot.Version)
 		os.Exit(0)
+	}
+	if subCmd == xwag.SubCmd {
+		if err := xwag.Run(flag.Args()[1:]); err != nil {
+			logx.Fatal(err)
+		}
+		return
 	}
 	g, ok := generatorFor(subCmd)
 	if !ok {

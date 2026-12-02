@@ -15,7 +15,11 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+// SubCmd is the shoot subcommand name.
 const SubCmd = "map"
+
+// Usage is the flag summary printed by shoot.
+const Usage = "[-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<->|<-|<->>] [-comment=<on|off|force>] [-gorm] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]"
 
 const (
 	dot  = "."

@@ -11,7 +11,12 @@ import (
 	"github.com/loopopen/shoot/internal/tools/logx"
 )
 
+// SubCmd is the shoot subcommand name.
 const SubCmd = "new"
+
+// Usage is the flag summary printed by shoot.
+const Usage = "[-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]"
+
 const set = "Set"
 
 //go:embed constructor.tmpl
