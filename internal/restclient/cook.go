@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/loopopen/shoot/internal/shoot"
 	"github.com/loopopen/shoot/internal/tools/logx"
 )
 
@@ -65,7 +66,7 @@ func (g *Generator) cookClient(typeName string) {
 
 					doc := field.Doc.Text()
 					methodName := field.Names[0].Name
-					g.data.SigMap[methodName] = strings.ReplaceAll(methodSignature(field), "rest.", "shootrest.") // full signature
+					g.data.SigMap[methodName] = g.generatedMethodSignature(field)
 					g.data.MethodHeadersMap[methodName] = parseHeaders(doc, g.flags.sign)
 
 					if field.Doc == nil {
@@ -133,20 +134,18 @@ func (g *Generator) cookClient(typeName string) {
 						logx.Fatalf("method %s must not return more than four values", methodName)
 					}
 
-					second2last := exprToString(ftype.Results.List[n-2].Type)
-					switch second2last {
-					case "*rest.Response":
+					switch responseClassOf(g.Pkg().TypesInfo.TypeOf(ftype.Results.List[n-2].Type)) {
+					case responseWrapped:
 						g.data.ResponseMap[methodName] = true
-					case "*rest.StreamResponse":
+					case responseStream:
 						g.data.StreamResponseMap[methodName] = true
-					case "*http.Response":
+					case responseRaw:
 						// Kept for source compatibility. New clients should return
 						// *rest.Response so parsed bodies remain inspectable.
 					default:
 						logx.Fatalf("the second to last return value of method %s must be *rest.Response, *rest.StreamResponse, or *http.Response", methodName)
 					}
-					last := exprToString(ftype.Results.List[n-1].Type)
-					if last != "error" {
+					if !isErrorType(g.Pkg().TypesInfo.TypeOf(ftype.Results.List[n-1].Type)) {
 						logx.Fatalf("the last return value of method %s must be an error", methodName)
 					}
 
@@ -183,6 +182,53 @@ func (g *Generator) cookClient(typeName string) {
 	}
 }
 
+// responseClass is the kind of response result a REST method returns.
+type responseClass int
+
+const (
+	responseInvalid responseClass = iota
+	responseWrapped               // *rest.Response
+	responseStream                // *rest.StreamResponse
+	responseRaw                   // *http.Response
+)
+
+// responseClassOf classifies typ by identity.
+// Import names are irrelevant, and type aliases match their target.
+// A defined type is distinct even when its underlying type is the same.
+func responseClassOf(typ types.Type) responseClass {
+	if typ == nil {
+		return responseInvalid
+	}
+	ptr, ok := types.Unalias(typ).(*types.Pointer)
+	if !ok {
+		return responseInvalid
+	}
+	named, ok := types.Unalias(ptr.Elem()).(*types.Named)
+	if !ok || named.Obj() == nil || named.Obj().Pkg() == nil {
+		return responseInvalid
+	}
+	path, name := named.Obj().Pkg().Path(), named.Obj().Name()
+	switch {
+	case path == shoot.SelfPkgPath+"/rest" && name == "Response":
+		return responseWrapped
+	case path == shoot.SelfPkgPath+"/rest" && name == "StreamResponse":
+		return responseStream
+	case path == "net/http" && name == "Response":
+		return responseRaw
+	default:
+		return responseInvalid
+	}
+}
+
+// isErrorType reports whether typ is the predeclared error type.
+// An alias of error matches; a defined error type does not.
+func isErrorType(typ types.Type) bool {
+	if typ == nil {
+		return false
+	}
+	return types.Identical(typ, types.Universe.Lookup("error").Type())
+}
+
 func exprToString(expr ast.Expr) string {
 	var buf bytes.Buffer
 	err := printer.Fprint(&buf, token.NewFileSet(), expr)
@@ -190,6 +236,45 @@ func exprToString(expr ast.Expr) string {
 		logx.Fatalf("print expr: %s", err)
 	}
 	return buf.String()
+}
+
+// generatedMethodSignature is the method signature copied into the generated
+// client. The rest package is always spelled shootrest, matching the import
+// in the template, whatever local name the source file used.
+func (g *Generator) generatedMethodSignature(method *ast.Field) string {
+	sig := methodSignature(method)
+	ftype, ok := method.Type.(*ast.FuncType)
+	if !ok {
+		return sig
+	}
+	seen := map[string]bool{}
+	ast.Inspect(ftype, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		ident, ok := sel.X.(*ast.Ident)
+		if !ok || seen[ident.Name] {
+			return true
+		}
+		pkgName, ok := g.Pkg().TypesInfo.Uses[ident].(*types.PkgName)
+		if !ok || pkgName.Imported() == nil || pkgName.Imported().Path() != shoot.SelfPkgPath+"/rest" {
+			return true
+		}
+		seen[ident.Name] = true
+		if ident.Name != "shootrest" {
+			sig = replacePkgQualifier(sig, ident.Name, "shootrest")
+		}
+		return true
+	})
+	return sig
+}
+
+// replacePkgQualifier rewrites a package selector prefix.
+// A name that only ends with the qualifier, such as shootrest, is left alone.
+func replacePkgQualifier(sig, from, to string) string {
+	re := regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(from) + `\.`)
+	return re.ReplaceAllString(sig, "${1}"+to+".")
 }
 
 func methodSignature(method *ast.Field) string {

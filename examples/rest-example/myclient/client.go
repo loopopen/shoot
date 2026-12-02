@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/loopopen/shoot"
-	"github.com/loopopen/shoot/rest"
+	shootrest "github.com/loopopen/shoot/rest"
 )
 
 //go:generate go tool shoot new -getset -json -file=$GOFILE
@@ -29,15 +29,15 @@ type Client interface {
 	shoot.Rest[Client]
 
 	//@Get("/get")
-	Get(ctx context.Context, key string, opts ...rest.RequestOption) (*KV, *rest.Response, error)
+	Get(ctx context.Context, key string, opts ...shootrest.RequestOption) (*KV, *shootrest.Response, error)
 
 	//@Post("/set")
-	Set(ctx context.Context, kv *KV, opts ...rest.RequestOption) (*rest.Response, error)
+	Set(ctx context.Context, kv *KV, opts ...shootrest.RequestOption) (*shootrest.Response, error)
 
 	//@Get("/users/{id}")
-	GetUser(ctx context.Context, id uint, opts ...rest.RequestOption) (*Resp[User], *rest.Response, error)
+	GetUser(ctx context.Context, id uint, opts ...shootrest.RequestOption) (*Resp[User], *shootrest.Response, error)
 
 	//@Get("/download")
 	//@headers={Content-Type:application/zip}
-	Download(ctx context.Context) (*rest.StreamResponse, error)
+	Download(ctx context.Context) (*shootrest.StreamResponse, error)
 }
