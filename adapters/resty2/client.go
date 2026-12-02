@@ -19,7 +19,7 @@ type Client struct {
 	client *resty.Client
 }
 
-// var _ rest.Executor = (*Client)(nil)
+var _ rest.Executor = (*Client)(nil)
 
 // New constructs a Resty adapter. The supplied client is used directly so its
 // configured middleware and hooks remain active.

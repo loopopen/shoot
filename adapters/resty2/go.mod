@@ -4,7 +4,7 @@ go 1.24.0
 
 require (
 	github.com/go-resty/resty/v2 v2.17.2
-	github.com/loopopen/shoot v1.2.0-beta.2
+	github.com/loopopen/shoot v1.2.0-beta.4
 )
 
 require (
