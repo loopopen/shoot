@@ -604,6 +604,93 @@ func timeNamedType() types.Type {
 	return types.NewNamed(obj, types.NewStruct(nil, nil), nil)
 }
 
+func TestResponseClassOfRespectsAlias(t *testing.T) {
+	restPkg := types.NewPackage("github.com/loopopen/shoot/rest", "rest")
+	response := namedType(restPkg, "Response")
+	stream := namedType(restPkg, "StreamResponse")
+	httpPkg := types.NewPackage("net/http", "http")
+	raw := namedType(httpPkg, "Response")
+	userPkg := types.NewPackage("example.com/app", "app")
+
+	aliasResponse := aliasType(userPkg, "Response", response)
+	aliasPtr := aliasType(userPkg, "ResponsePtr", types.NewPointer(response))
+	aliasChain := aliasType(userPkg, "Resp", aliasResponse)
+	aliasStream := aliasType(userPkg, "Stream", stream)
+	aliasRaw := aliasType(userPkg, "Raw", types.NewPointer(raw))
+	defined := namedType(userPkg, "MyResponse")
+
+	tests := []struct {
+		name string
+		typ  types.Type
+		want responseClass
+	}{
+		{name: "pointer to rest.Response", typ: types.NewPointer(response), want: responseWrapped},
+		{name: "pointer to alias of Response", typ: types.NewPointer(aliasResponse), want: responseWrapped},
+		{name: "alias of *Response", typ: aliasPtr, want: responseWrapped},
+		{name: "alias chain", typ: types.NewPointer(aliasChain), want: responseWrapped},
+		{name: "pointer to StreamResponse", typ: types.NewPointer(stream), want: responseStream},
+		{name: "pointer to alias of StreamResponse", typ: types.NewPointer(aliasStream), want: responseStream},
+		{name: "pointer to http.Response", typ: types.NewPointer(raw), want: responseRaw},
+		{name: "alias of *http.Response", typ: aliasRaw, want: responseRaw},
+		{name: "defined type with the same shape", typ: types.NewPointer(defined), want: responseInvalid},
+		{name: "Response value", typ: response, want: responseInvalid},
+		{name: "nil", typ: nil, want: responseInvalid},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := responseClassOf(tt.typ); got != tt.want {
+				t.Fatalf("responseClassOf() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsErrorTypeRespectsAlias(t *testing.T) {
+	errType := types.Universe.Lookup("error").Type()
+	userPkg := types.NewPackage("example.com/app", "app")
+	alias := aliasType(userPkg, "Err", errType)
+	chain := aliasType(userPkg, "Failure", alias)
+	defined := types.NewNamed(types.NewTypeName(token.NoPos, userPkg, "MyError", nil), errType.Underlying(), nil)
+
+	if !isErrorType(errType) || !isErrorType(alias) || !isErrorType(chain) {
+		t.Fatal("error and aliases of error were rejected")
+	}
+	if isErrorType(defined) || isErrorType(nil) || isErrorType(types.Typ[types.String]) {
+		t.Fatal("a defined error type, nil, or string was accepted")
+	}
+}
+
+func TestReplacePkgQualifier(t *testing.T) {
+	sig := "Get(ctx context.Context, opts ...rest.RequestOption) (*KV, *rest.Response, error)"
+	got := replacePkgQualifier(sig, "rest", "shootrest")
+	want := "Get(ctx context.Context, opts ...shootrest.RequestOption) (*KV, *shootrest.Response, error)"
+	if got != want {
+		t.Fatalf("replacePkgQualifier() = %s, want %s", got, want)
+	}
+
+	aliased := "Get(opts ...shootrest.RequestOption) (*shootrest.Response, error)"
+	if got := replacePkgQualifier(aliased, "rest", "shootrest"); got != aliased {
+		t.Fatalf("shootrest qualifier was rewritten: %s", got)
+	}
+	if got := replacePkgQualifier("Parse(interest.Field)", "rest", "shootrest"); got != "Parse(interest.Field)" {
+		t.Fatalf("interest qualifier was rewritten: %s", got)
+	}
+	short := replacePkgQualifier("Get(r r.Response) (*r.StreamResponse, error)", "r", "shootrest")
+	if short != "Get(r shootrest.Response) (*shootrest.StreamResponse, error)" {
+		t.Fatalf("short alias qualifier = %s", short)
+	}
+}
+
+func namedType(pkg *types.Package, name string) *types.Named {
+	obj := types.NewTypeName(token.NoPos, pkg, name, nil)
+	return types.NewNamed(obj, types.NewStruct(nil, nil), nil)
+}
+
+func aliasType(pkg *types.Package, name string, rhs types.Type) *types.Alias {
+	obj := types.NewTypeName(token.NoPos, pkg, name, nil)
+	return types.NewAlias(obj, rhs)
+}
+
 func TestSetBodyParamNameRejectsAmbiguousBinding(t *testing.T) {
 	g := &Generator{data: NewTmplData("test", "test")}
 	g.data.BodyParamMap = make(map[string]string)
