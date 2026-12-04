@@ -1,0 +1,275 @@
+components:
+  schemas:
+    model.CreateTaskRequest:
+      properties:
+        status:
+          $ref: '#/components/schemas/model.TaskStatus'
+      required:
+      - status
+      type: object
+    model.ErrorResponse:
+      properties:
+        error:
+          example: 'invalid TaskStatus: stopped'
+          type: string
+      type: object
+    model.Task:
+      properties:
+        id:
+          example: 1
+          type: integer
+        status:
+          $ref: '#/components/schemas/model.TaskStatus'
+        title:
+          example: Generate Swagger docs
+          type: string
+      type: object
+    model.TaskStatus:
+      type: string
+      enum:
+      - unknow
+      - pending
+      - running
+      - done
+      x-enum-comments:
+        TaskStatusUnknow: "Unknown or unspecified."
+        TaskStatusPending: "Waiting to be processed."
+        TaskStatusRunning: "Currently being processed."
+        TaskStatusDone: "Processing completed successfully."
+      x-enum-descriptions:
+      - "Unknown or unspecified."
+      - "Waiting to be processed."
+      - "Currently being processed."
+      - "Processing completed successfully."
+      x-enum-varnames:
+      - TaskStatusUnknow
+      - TaskStatusPending
+      - TaskStatusRunning
+      - TaskStatusDone
+externalDocs:
+  description: ""
+  url: ""
+info:
+  description: Returns a sample task. Use status to choose its enum state.
+  title: Shoot xswag Fiber Example
+  version: "1.0"
+openapi: 3.1.0
+paths:
+  /tasks:
+    get:
+      description: Returns a sample task. Use status to choose its enum state.
+      parameters:
+      - description: Task status
+        in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - unknow
+          - pending
+          - running
+          - done
+          x-enum-comments:
+            TaskStatusUnknow: "Unknown or unspecified."
+            TaskStatusPending: "Waiting to be processed."
+            TaskStatusRunning: "Currently being processed."
+            TaskStatusDone: "Processing completed successfully."
+          x-enum-descriptions:
+          - "Unknown or unspecified."
+          - "Waiting to be processed."
+          - "Currently being processed."
+          - "Processing completed successfully."
+          x-enum-varnames:
+          - TaskStatusUnknow
+          - TaskStatusPending
+          - TaskStatusRunning
+          - TaskStatusDone
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/model.Task'
+                type: array
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.ErrorResponse'
+          description: Bad Request
+      summary: List tasks
+      tags:
+      - tasks
+  /tasks/{status}:
+    get:
+      parameters:
+      - description: Task status
+        in: path
+        name: status
+        required: true
+        schema:
+          type: string
+          enum:
+          - unknow
+          - pending
+          - running
+          - done
+          x-enum-comments:
+            TaskStatusUnknow: "Unknown or unspecified."
+            TaskStatusPending: "Waiting to be processed."
+            TaskStatusRunning: "Currently being processed."
+            TaskStatusDone: "Processing completed successfully."
+          x-enum-descriptions:
+          - "Unknown or unspecified."
+          - "Waiting to be processed."
+          - "Currently being processed."
+          - "Processing completed successfully."
+          x-enum-varnames:
+          - TaskStatusUnknow
+          - TaskStatusPending
+          - TaskStatusRunning
+          - TaskStatusDone
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.Task'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.ErrorResponse'
+          description: Bad Request
+      summary: Get a task using a path enum
+      tags:
+      - tasks
+  /tasks/body:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/model.CreateTaskRequest'
+              description: Task request
+              summary: request
+        description: Task request
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.Task'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.ErrorResponse'
+          description: Bad Request
+      summary: Create a task using an enum field in JSON body
+      tags:
+      - tasks
+  /tasks/form:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              properties:
+                status:
+                  description: Task status
+                  type: string
+                  enum:
+                  - unknow
+                  - pending
+                  - running
+                  - done
+                  x-enum-comments:
+                    TaskStatusUnknow: "Unknown or unspecified."
+                    TaskStatusPending: "Waiting to be processed."
+                    TaskStatusRunning: "Currently being processed."
+                    TaskStatusDone: "Processing completed successfully."
+                  x-enum-descriptions:
+                  - "Unknown or unspecified."
+                  - "Waiting to be processed."
+                  - "Currently being processed."
+                  - "Processing completed successfully."
+                  x-enum-varnames:
+                  - TaskStatusUnknow
+                  - TaskStatusPending
+                  - TaskStatusRunning
+                  - TaskStatusDone
+              required:
+              - status
+              type: object
+        description: Task status
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.Task'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.ErrorResponse'
+          description: Bad Request
+      summary: Create a task using a form enum
+      tags:
+      - tasks
+  /tasks/header:
+    get:
+      parameters:
+      - description: Task status
+        in: header
+        name: X-Task-Status
+        required: true
+        schema:
+          type: string
+          enum:
+          - unknow
+          - pending
+          - running
+          - done
+          x-enum-comments:
+            TaskStatusUnknow: "Unknown or unspecified."
+            TaskStatusPending: "Waiting to be processed."
+            TaskStatusRunning: "Currently being processed."
+            TaskStatusDone: "Processing completed successfully."
+          x-enum-descriptions:
+          - "Unknown or unspecified."
+          - "Waiting to be processed."
+          - "Currently being processed."
+          - "Processing completed successfully."
+          x-enum-varnames:
+          - TaskStatusUnknow
+          - TaskStatusPending
+          - TaskStatusRunning
+          - TaskStatusDone
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.Task'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/model.ErrorResponse'
+          description: Bad Request
+      summary: Get a task using a header enum
+      tags:
+      - tasks
+servers:
+- description: Local development server
+  url: http://localhost:8080/api/v1

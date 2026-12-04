@@ -9,7 +9,11 @@ import (
 	"github.com/loopopen/shoot/internal/shoot"
 )
 
+// SubCmd is the shoot subcommand name.
 const SubCmd = "rest"
+
+// Usage is the flag summary printed by shoot.
+const Usage = "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]"
 
 //go:embed restclient.tmpl
 var tmplTxt string

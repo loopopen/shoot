@@ -14,6 +14,7 @@ Usage: shoot <subcommand> [options]
 These are all the sub commands supported as of now:
 new [-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 enum [-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+xswag [swagger-dir]
 http [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<-|both|<->>] [-comment=<on|off|force>] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]
 ```
@@ -24,6 +25,25 @@ map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<
 
 `enum -case` 会在去掉类型名前缀后转换枚举字符串，支持 `pascal`、
 `camel`、`snake`、`lower` 和 `upper`；不指定时保留原有大小写。
+
+`xswag` 在 `swag init` 之后执行。它从当前目录递归扫描枚举，并改写
+目标 Swagger 目录直属的所有 `*.go`、`*.json` 和 `*.yaml` 文件；目标目录
+默认是 `./docs`。显式指定目录时会直接使用该目录，不会再追加一层 `docs`，
+也不会递归处理其子目录。整数枚举定义会替换成 `shoot enum` 实际生成的
+字符串。它会从每个枚举的 `.shootenum.go` 字符串映射中分别识别 case，
+因此同一项目可以混用不同的 case。生成的字符串映射缺失或不完整时会直接
+报错，不再猜测。对于
+`@Param status query model.TaskStatus false "Task status"` 这样的枚举类型参数，
+`xswag` 也会自动改写，不需要再写 `Enums(...)`。匹配依据是路由路径、HTTP
+方法、参数位置和参数名。支持的 swag 参数位置包括 `query`、`path`、
+`header`、`body` 和 `formData`；在 OpenAPI 3 中，`body` 和 `formData` 会在
+生成的 `requestBody` schema 中改写。swag/v2 解析器本身不支持 `cookie`
+参数。
+
+每个生成文件都会根据顶层必需的版本字段分流：`swagger: "2.x"` 使用
+Swagger 2 的 `definitions` 和参数直属字段；`openapi: 3.x.y` 使用 OpenAPI 3
+的 `components.schemas` 和参数 `schema` 对象。版本字段缺失、冲突或不受
+支持时会直接报错，不再根据文档结构猜测。
 
 ## 使用 go1.24+ （推荐）
 
@@ -42,6 +62,8 @@ go get -tool github.com/loopopen/shoot/cmd/shoot@latest
 //go:generate go tool shoot new -getset -json -file=$GOFILE
 
 //go:generate go tool shoot enum -json -case=snake -type=YourEnum
+
+//go:generate go tool shoot xswag
 
 //go:generate go tool shoot rest -type=YourClient
 
