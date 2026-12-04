@@ -13,6 +13,7 @@ import (
 	"github.com/loopopen/shoot/internal/mapper"
 	"github.com/loopopen/shoot/internal/restclient"
 	"github.com/loopopen/shoot/internal/shoot"
+	"github.com/loopopen/shoot/internal/swagfix"
 	"github.com/loopopen/shoot/internal/tools/logx"
 )
 
@@ -21,6 +22,7 @@ var subCmdMap = map[string]string{
 	enumer.SubCmd:      "[-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
 	restclient.SubCmd:  "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]",
 	mapper.SubCmd:      "[-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<->|<-|<->>] [-comment=<on|off|force>] [-gorm] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]",
+	swagfix.SubCmd:     swagfix.Usage,
 }
 
 func main() {
@@ -36,6 +38,7 @@ func main() {
 			enumer.SubCmd,
 			restclient.SubCmd,
 			mapper.SubCmd,
+			swagfix.SubCmd,
 		} {
 			log.Printf("%s %s\n", sc, subCmdMap[sc])
 			log.Println()
@@ -55,6 +58,12 @@ func main() {
 	if subCmd == "version" {
 		fmt.Println(shoot.Version)
 		os.Exit(0)
+	}
+	if subCmd == swagfix.SubCmd {
+		if err := swagfix.Run(flag.Args()[1:]); err != nil {
+			logx.Fatal(err)
+		}
+		return
 	}
 	g, ok := generatorFor(subCmd)
 	if !ok {

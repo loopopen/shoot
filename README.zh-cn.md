@@ -14,6 +14,7 @@ Usage: shoot <subcommand> [options]
 These are all the sub commands supported as of now:
 new [-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 enum [-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+swagger-enum [-case=<pascal|camel|snake|lower|upper>] [dir]
 http [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<-|both|<->>] [-comment=<on|off|force>] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]
 ```
@@ -24,6 +25,10 @@ map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<
 
 `enum -case` 会在去掉类型名前缀后转换枚举字符串，支持 `pascal`、
 `camel`、`snake`、`lower` 和 `upper`；不指定时保留原有大小写。
+
+`swagger-enum` 在 `swag init` 之后执行。它改写 `docs/swagger.yaml`、
+`docs/swagger.json` 和 `docs/docs.go`，把整数枚举定义换成源码里的字符串常量。
+名为 `{Type}Unknow` 的常量会去掉。`-case` 与 `enum -case` 使用同一套写法。
 
 ## 使用 go1.24+ （推荐）
 

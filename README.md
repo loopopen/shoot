@@ -15,6 +15,7 @@ Usage: shoot <subcommand> [options]
 These are all the sub commands supported as of now:
 new [-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 enum [-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+swagger-enum [-case=<pascal|camel|snake|lower|upper>] [dir]
 http [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<-|both|<->>] [-comment=<on|off|force>] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]
 ```
@@ -26,6 +27,11 @@ prefix; `-sign='shoot:'` keeps compatibility with the former `//shoot:` form.
 `enum -case` transforms enum strings after removing the type-name prefix. It
 supports `pascal`, `camel`, `snake`, `lower`, and `upper`; omitting it preserves
 the original casing.
+
+`swagger-enum` runs after `swag init`. It rewrites `docs/swagger.yaml`,
+`docs/swagger.json`, and `docs/docs.go`, replacing integer enum definitions
+with the string constants from the enum source. A constant named `{Type}Unknow`
+is omitted. `-case` uses the same styles as `enum -case`.
 
 ## using go1.24+ (SUGGESTED)
 
