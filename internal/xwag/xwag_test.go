@@ -52,7 +52,7 @@ var _dimStatus_string_map = map[DimStatus]string{
 		t.Fatal(err)
 	}
 
-	defs, err := collect(root)
+	defs, err := collect(root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ var _displayMode_string_map = map[DisplayMode]string{
 		t.Fatal(err)
 	}
 
-	defs, err := collect(root)
+	defs, err := collect(root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ var _displayMode_string_map = map[DisplayMode]string{
 	}
 }
 
-func TestCollectRequiresGeneratedStrings(t *testing.T) {
+func TestCollectSkipsEnumsWithoutGeneratedStrings(t *testing.T) {
 	root := t.TempDir()
 	src := `package enums
 
@@ -139,7 +139,65 @@ const (
 	if err := os.WriteFile(filepath.Join(root, "status.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := collect(root)
+	_, err := collect(root, false)
+	if err == nil || strings.Contains(err.Error(), "has no generated string map") {
+		t.Fatalf("error = %v, want the enum skipped", err)
+	}
+}
+
+func TestCollectKeepsMappedEnumWhenAnotherHasNoMap(t *testing.T) {
+	root := t.TempDir()
+	src := `package tracking
+
+type EventStatus uint8
+
+const (
+	EventStatusWaiting EventStatus = 1
+	EventStatusReady   EventStatus = 3
+)
+
+type Action int32
+
+const (
+	ActionCreate Action = iota
+)
+`
+	if err := os.WriteFile(filepath.Join(root, "status.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	generated := `package tracking
+
+var _action_string_map = map[Action]string{
+	ActionCreate: "Create",
+}
+`
+	if err := os.WriteFile(filepath.Join(root, "status.shootenum.go"), []byte(generated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	defs, err := collect(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(defs) != 1 || defs[0].schema != "tracking.Action" {
+		t.Fatalf("defs = %+v, want only tracking.Action", defs)
+	}
+}
+
+func TestCollectStrictRequiresGeneratedStrings(t *testing.T) {
+	root := t.TempDir()
+	src := `package enums
+
+type MetricStatus int32
+
+const (
+	MetricStatusEnabled MetricStatus = iota
+	MetricStatusDisabled
+)
+`
+	if err := os.WriteFile(filepath.Join(root, "status.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := collect(root, true)
 	if err == nil || !strings.Contains(err.Error(), "has no generated string map") {
 		t.Fatalf("error = %v, want missing generated string map", err)
 	}
@@ -168,7 +226,7 @@ var _metricStatus_string_map = map[MetricStatus]string{
 	if err := os.WriteFile(filepath.Join(root, "status.shootenum.go"), []byte(generated), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := collect(root)
+	_, err := collect(root, true)
 	if err == nil || !strings.Contains(err.Error(), "MetricStatusDisabled is missing") {
 		t.Fatalf("error = %v, want incomplete generated string map", err)
 	}

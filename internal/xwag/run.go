@@ -13,13 +13,14 @@ import (
 const SubCmd = "xswag"
 
 // Usage is the flag summary printed by shoot.
-const Usage = "[swagger-dir]"
+const Usage = "[-strict] [swagger-dir]"
 
 // Run scans enums under the current directory and rewrites Swagger files in
 // swagger-dir. The default swagger-dir is ./docs.
 func Run(args []string) error {
 	fs := flag.NewFlagSet(SubCmd, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
+	strict := fs.Bool("strict", false, "fail when an integer enum has no generated string map")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -30,11 +31,11 @@ func Run(args []string) error {
 	if fs.NArg() == 1 {
 		docsDir = fs.Arg(0)
 	}
-	return run(".", docsDir)
+	return run(".", docsDir, *strict)
 }
 
-func run(sourceRoot, docsDir string) error {
-	defs, err := collect(sourceRoot)
+func run(sourceRoot, docsDir string, strict bool) error {
+	defs, err := collect(sourceRoot, strict)
 	if err != nil {
 		return err
 	}

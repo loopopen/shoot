@@ -30,7 +30,7 @@ type paramBinding struct {
 	in     string
 }
 
-func collect(root string) ([]enumDef, error) {
+func collect(root string, strict bool) ([]enumDef, error) {
 	byDir := map[string]*dirEnums{}
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
@@ -99,7 +99,10 @@ func collect(root string) ([]enumDef, error) {
 			}
 			generatedStrings := group.generatedStrings[typeName]
 			if len(generatedStrings) == 0 {
-				return nil, fmt.Errorf("enum %s.%s has no generated string map; run shoot enum first", group.pkg, typeName)
+				if strict {
+					return nil, fmt.Errorf("enum %s.%s has no generated string map; run shoot enum first", group.pkg, typeName)
+				}
+				continue
 			}
 			for i := range values {
 				generated, ok := generatedStrings[values[i].name]
