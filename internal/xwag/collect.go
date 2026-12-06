@@ -133,12 +133,18 @@ func collect(root string, strict bool) ([]enumDef, error) {
 }
 
 // collectParamBindings preserves the Go enum type that swag drops when it
-// expands a primitive @Param type into an inline OpenAPI schema. A binding is
-// identified by operation path, method, parameter location, and name.
+// expands a parameter into an inline OpenAPI schema. A primitive @Param keeps
+// its own name. A struct @Param is expanded by swag into one parameter per
+// field, so each integer-enum field is bound under the name swag emits.
+// A binding is identified by operation path, method, parameter location, and name.
 func collectParamBindings(root string, defs []enumDef) error {
 	bySchema := make(map[string]int, len(defs))
 	for i := range defs {
 		bySchema[defs[i].schema] = i
+	}
+	sources, err := indexSources(root)
+	if err != nil {
+		return err
 	}
 
 	return filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
@@ -167,23 +173,53 @@ func collectParamBindings(root string, defs []enumDef) error {
 			}
 			params, routers := parseSwagAnnotations(fn.Doc)
 			for _, param := range params {
-				index, ok := bySchema[param.schema]
-				if !ok {
-					continue
-				}
-				for _, router := range routers {
-					binding := paramBinding{
-						path:   router.path,
-						method: router.method,
-						name:   param.name,
-						in:     param.in,
+				for _, field := range paramSchemas(sources, bySchema, path, file, param) {
+					index, ok := bySchema[field.schema]
+					if !ok {
+						continue
 					}
-					defs[index].bindings = appendBinding(defs[index].bindings, binding)
+					for _, router := range routers {
+						binding := paramBinding{
+							path:   router.path,
+							method: router.method,
+							name:   field.name,
+							in:     param.in,
+						}
+						defs[index].bindings = appendBinding(defs[index].bindings, binding)
+					}
 				}
 			}
 		}
 		return nil
 	})
+}
+
+type namedSchema struct {
+	name   string
+	schema string
+}
+
+// paramSchemas returns the OpenAPI parameter names that still carry param's
+// enum type after swag parsing. Struct parameters in query, formData, header,
+// and path are flattened to their enum fields.
+func paramSchemas(sources *sourceIndex, bySchema map[string]int, filename string, file *ast.File, param annotatedParam) []namedSchema {
+	if _, ok := bySchema[param.schema]; ok {
+		return []namedSchema{{name: param.name, schema: param.schema}}
+	}
+	switch param.in {
+	case "query", "formdata", "header", "path":
+	default:
+		return nil
+	}
+	fields := sources.structEnumFields(filename, file, param.schema, param.in, bySchema)
+	out := make([]namedSchema, 0, len(fields))
+	for _, field := range fields {
+		if _, ok := bySchema[field.schema]; !ok {
+			continue
+		}
+		out = append(out, field)
+	}
+	return out
 }
 
 type annotatedParam struct {

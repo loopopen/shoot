@@ -620,3 +620,245 @@ swagger: "2.0"
 		}
 	}
 }
+
+func TestCollectBindsEnumFieldsFromQueryStruct(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "module example.com/app\n\ngo 1.24.0\n")
+	writeFile(t, filepath.Join(root, "enums", "status.go"), `package enums
+
+type Action int32
+
+const (
+	ActionUnknow Action = iota // 未知
+	ActionCreate
+)
+
+type ObjectType int32
+
+const (
+	ObjectTypeUnknow ObjectType = iota
+	ObjectTypeMetric
+)
+`)
+	writeFile(t, filepath.Join(root, "enums", "status.shootenum.go"), `package enums
+
+var _action_string_map = map[Action]string{
+	ActionUnknow: "Unknow",
+	ActionCreate: "Create",
+}
+
+var _objectType_string_map = map[ObjectType]string{
+	ObjectTypeUnknow: "Unknow",
+	ObjectTypeMetric: "Metric",
+}
+`)
+	writeFile(t, filepath.Join(root, "request", "list.go"), `package request
+
+import "example.com/app/enums"
+
+type Page struct {
+	ObjectType enums.ObjectType `+"`json:\"objectType\" form:\"objectType\"`"+`
+}
+
+type ChangeList struct {
+	Page
+	Action   *enums.Action `+"`json:\"actionType\" form:\"action\"`"+`
+	Keyword  string        `+"`json:\"keyword\" form:\"keyword\"`"+`
+	Hidden   enums.Action  `+"`json:\"-\"`"+`
+	Ignored  enums.Action  `+"`swaggerignore:\"true\"`"+`
+	Items    []enums.Action `+"`json:\"items\" form:\"items\"`"+`
+	internal enums.Action
+}
+`)
+	writeFile(t, filepath.Join(root, "api", "api.go"), `package api
+
+import req "example.com/app/request"
+
+type Kind int32
+
+const (
+	KindUnknow Kind = iota
+	KindCreate
+)
+
+type Filter struct {
+	Status Kind `+"`form:\"kind\"`"+`
+	Note   Kind
+}
+
+// list godoc
+// @Param data query req.ChangeList false "filter"
+// @Router /changes [get]
+func list() {}
+
+// create godoc
+// @Param data body req.ChangeList true "body"
+// @Router /changes [post]
+func create() {}
+
+// local godoc
+// @Param data query Filter false "local"
+// @Param status query api.Kind false "direct"
+// @Router /local [get]
+func local() {}
+`)
+	writeFile(t, filepath.Join(root, "api", "api.shootenum.go"), `package api
+
+var _kind_string_map = map[Kind]string{
+	KindUnknow: "Unknow",
+	KindCreate: "Create",
+}
+`)
+
+	defs, err := collect(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, item := range defs {
+		for _, binding := range item.bindings {
+			got[item.schema] = append(got[item.schema], binding.method+" "+binding.path+" "+binding.in+" "+binding.name)
+		}
+	}
+	assertBindings(t, got["enums.Action"], "get /changes query action")
+	assertBindings(t, got["enums.ObjectType"], "get /changes query objectType")
+	assertBindings(t, got["api.Kind"], "get /local query kind", "get /local query note", "get /local query status")
+	for schema, bindings := range got {
+		for _, binding := range bindings {
+			if strings.Contains(binding, "post ") {
+				t.Fatalf("%s body parameter was expanded: %s", schema, binding)
+			}
+		}
+	}
+}
+
+func TestRunRewritesQueryStructEnumParameters(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	writeFile(t, filepath.Join(root, "go.mod"), "module example.com/app\n\ngo 1.24.0\n")
+	writeFile(t, filepath.Join(root, "enums", "status.go"), `package enums
+
+type Action int32
+
+const (
+	ActionUnknow Action = iota // 未知
+	ActionCreate               // 新增
+)
+`)
+	writeFile(t, filepath.Join(root, "enums", "status.shootenum.go"), `package enums
+
+var _action_string_map = map[Action]string{
+	ActionUnknow: "Unknow",
+	ActionCreate: "Create",
+}
+`)
+	writeFile(t, filepath.Join(root, "request", "list.go"), `package request
+
+import "example.com/app/enums"
+
+type ChangeList struct {
+	Action  enums.Action `+"`json:\"action\" form:\"action\"`"+` // 变更类型，空表示不限
+	Keyword string       `+"`json:\"keyword\" form:\"keyword\"`"+`
+}
+`)
+	writeFile(t, filepath.Join(root, "api", "api.go"), `package api
+
+import "example.com/app/request"
+
+// list godoc
+// @Param data query request.ChangeList false "筛选与分页"
+// @Router /changes [get]
+func list() {}
+`)
+	docs := filepath.Join(root, "docs")
+	jsonRaw := `{
+  "swagger": "2.0",
+  "paths": {"/changes": {"get": {"parameters": [
+    {"enum": [0, 1, 1], "format": "int32", "type": "integer", "description": "变更类型，空表示不限", "name": "action", "in": "query"},
+    {"maxLength": 200, "type": "string", "description": "编码、名称、说明或操作人", "name": "keyword", "in": "query"}
+  ]}}},
+  "definitions": {"enums.Action": {"enum": [0, 1, 1], "format": "int32", "type": "integer"}}
+}`
+	yamlRaw := `definitions:
+  enums.Action:
+    enum:
+    - 0
+    - 1
+    - 1
+    format: int32
+    type: integer
+paths:
+  /changes:
+    get:
+      parameters:
+      - description: 变更类型，空表示不限
+        enum:
+        - 0
+        - 1
+        - 1
+        format: int32
+        in: query
+        name: action
+        type: integer
+      - description: 编码、名称、说明或操作人
+        in: query
+        maxLength: 200
+        name: keyword
+        type: string
+      responses: {}
+swagger: "2.0"
+`
+	files := map[string]string{
+		"swagger.json": jsonRaw,
+		"swagger.yaml": yamlRaw,
+		"docs.go":      "package docs\n\nconst docTemplate = `" + jsonRaw + "`\n",
+	}
+	for name, content := range files {
+		writeFile(t, filepath.Join(docs, name), content)
+	}
+	if err := Run(nil); err != nil {
+		t.Fatal(err)
+	}
+	for name := range files {
+		content, err := os.ReadFile(filepath.Join(docs, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(content)
+		if !strings.Contains(text, "Unknow") || !strings.Contains(text, "Create") {
+			t.Fatalf("%s did not rewrite the query struct enum:\n%s", name, text)
+		}
+		if strings.Contains(text, "int32") || strings.Contains(text, "type: integer") || strings.Contains(text, `"type": "integer"`) {
+			t.Fatalf("%s still contains an integer enum:\n%s", name, text)
+		}
+		if !strings.Contains(text, "变更类型，空表示不限") || !strings.Contains(text, "keyword") || !strings.Contains(text, "编码、名称、说明或操作人") {
+			t.Fatalf("%s lost parameter metadata:\n%s", name, text)
+		}
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertBindings(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("bindings = %v, want %v", got, want)
+	}
+	seen := map[string]int{}
+	for _, binding := range got {
+		seen[binding]++
+	}
+	for _, binding := range want {
+		if seen[binding] != 1 {
+			t.Fatalf("bindings = %v, want %v", got, want)
+		}
+	}
+}
