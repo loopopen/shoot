@@ -204,6 +204,33 @@ client := rest.New[Client](
 )
 ```
 
+`adapters/resty2` 适配器通过 Resty 的高层请求管线执行，因此 Resty 的认证、
+middleware、hook、debug 日志、trace 和自动编解码仍然有效：
+
+```go
+restyClient := resty.New().SetDebug(true)
+client := rest.New[Client](
+	rest.Adapter(shootresty.New(restyClient)),
+	rest.BaseURL("https://api.example.com"),
+)
+```
+
+独立的 `adapters/req3` 模块以相同方式接入 Req，并保留其 middleware、认证、
+重试、调试、trace、自动编解码和 transport 行为：
+
+```go
+reqClient := req.C().EnableDebugLog()
+client := rest.New[Client](
+	rest.Adapter(shootreq.New(reqClient)),
+	rest.BaseURL("https://api.example.com"),
+)
+```
+
+流式调用使用 Resty 的原始响应模式，因此不会运行 Resty response middleware。
+Req 流式调用会禁用自动读取响应体，但仍会运行 Req response middleware。
+Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，否则不要同时开启适配器
+自身的重试。
+
 请求选项的优先级高于生成器默认值、客户端级默认请求头和 `@headers` 指令。
 `rest.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 限制整次调用，
 包括重试以及重试之间的等待。`WithTimeout` 传入非正时长，可为该次请求禁用

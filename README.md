@@ -210,6 +210,35 @@ client := rest.New[Client](
 )
 ```
 
+The `adapters/resty2` adapter executes through Resty's high-level pipeline, so
+Resty authentication, middleware, hooks, debug logging, tracing, and automatic
+encoding and decoding remain active:
+
+```go
+restyClient := resty.New().SetDebug(true)
+client := rest.New[Client](
+	rest.Adapter(shootresty.New(restyClient)),
+	rest.BaseURL("https://api.example.com"),
+)
+```
+
+The independent `adapters/req3` module does the same for Req, preserving its
+middleware, authentication, retries, debugging, tracing, automatic encoding
+and decoding, and transport behavior:
+
+```go
+reqClient := req.C().EnableDebugLog()
+client := rest.New[Client](
+	rest.Adapter(shootreq.New(reqClient)),
+	rest.BaseURL("https://api.example.com"),
+)
+```
+
+Streaming calls use Resty's raw-response mode, so Resty response middleware is
+not run for those calls. Req streaming calls disable automatic body reads but
+still run Req response middleware. Shoot retries wrap the selected adapter;
+avoid also enabling adapter-level retries unless nested retries are intentional.
+
 Request options take precedence over generated defaults, client-level default
 headers, and `@headers` instructions. `rest.Timeout` and `WithTimeout` bound
 each attempt. The caller's context bounds the whole call, including retries
