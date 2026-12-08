@@ -163,7 +163,7 @@ func TestShootEnum_Golden(t *testing.T) {
 }
 
 func TestShootRest_Golden(t *testing.T) {
-	const codedir = "./test/restclient"
+	const codedir = "./test/rest"
 	g := goldie.New(t,
 		goldie.WithFixtureDir(datadir),
 	)

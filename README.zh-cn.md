@@ -13,17 +13,37 @@
 Usage: shoot <subcommand> [options]
 These are all the sub commands supported as of now:
 new [-opt] [-getset] [-json] [-exp] [-tagcase=<pascal|camel|snake|lower|upper>] [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
-enum [-bit] [-json] [-text] [-sql] [-gorm] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
-rest [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+enum [-bit] [-json] [-text] [-sql] [-gorm] [-gin] [-case=<pascal|camel|snake|lower|upper>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
+xswag [-strict] [swagger-dir]
+http [-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]
 map [-path=<path>] [-alias=<alias>] [-to=<DestType>] [-way=<toonly|->|fromonly|<-|both|<->>] [-comment=<on|off|force>] [-i] [-type=<SrcType> | -file=<GoFile>] [dir] [-sep] [-v]
 ```
 
-`new` 和 `rest` 指令默认以 `@` 开头，例如 `//@new` 和
+`new` 和 `http` 指令默认以 `@` 开头，例如 `//@new` 和
 `//@Get("/users/{id}")`。可以通过 `-sign=<prefix>` 使用其他指令前缀；
 `-sign='shoot:'` 可兼容原来的 `//shoot:` 写法。
 
 `enum -case` 会在去掉类型名前缀后转换枚举字符串，支持 `pascal`、
 `camel`、`snake`、`lower` 和 `upper`；不指定时保留原有大小写。
+
+`xswag` 在 `swag init` 之后执行。它从当前目录递归扫描枚举，并改写
+目标 Swagger 目录直属的所有 `*.go`、`*.json` 和 `*.yaml` 文件；目标目录
+默认是 `./docs`。显式指定目录时会直接使用该目录，不会再追加一层 `docs`，
+也不会递归处理其子目录。整数枚举定义会替换成 `shoot enum` 实际生成的
+字符串。它会从每个枚举的 `.shootenum.go` 字符串映射中分别识别 case，
+因此同一项目可以混用不同的 case。没有生成字符串映射的整数枚举会跳过。
+`-strict` 会把这种枚举报出来。生成的字符串映射不完整时仍然报错。对于
+`@Param status query model.TaskStatus false "Task status"` 这样的枚举类型参数，
+`xswag` 也会自动改写，不需要再写 `Enums(...)`。匹配依据是路由路径、HTTP
+方法、参数位置和参数名。支持的 swag 参数位置包括 `query`、`path`、
+`header`、`body` 和 `formData`；在 OpenAPI 3 中，`body` 和 `formData` 会在
+生成的 `requestBody` schema 中改写。swag/v2 解析器本身不支持 `cookie`
+参数。
+
+每个生成文件都会根据顶层必需的版本字段分流：`swagger: "2.x"` 使用
+Swagger 2 的 `definitions` 和参数直属字段；`openapi: 3.x.y` 使用 OpenAPI 3
+的 `components.schemas` 和参数 `schema` 对象。版本字段缺失、冲突或不受
+支持时会直接报错，不再根据文档结构猜测。
 
 ## 使用 go1.24+ （推荐）
 
@@ -42,6 +62,8 @@ go get -tool github.com/loopopen/shoot/cmd/shoot@latest
 //go:generate go tool shoot new -getset -json -file=$GOFILE
 
 //go:generate go tool shoot enum -json -case=snake -type=YourEnum
+
+//go:generate go tool shoot xswag
 
 //go:generate go tool shoot rest -type=YourClient
 
@@ -108,7 +130,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/loopopen/shoot"
+	"github.com/loopopen/shoot/rest"
 )
 
 type User struct {
@@ -118,34 +140,34 @@ type User struct {
 
 type Client interface {
 	//@headers={Tenant-Id:123}
-	shoot.RestClient[Client]
+	rest.Client
 
 	//@Get("/users/{id}")
 	//@alias={userID:id},{pageSize:size}
-	GetUser(ctx context.Context, userID string, pageSize int, opts ...shoot.RequestOption) (*User, *shoot.Response, error)
+	GetUser(ctx context.Context, userID string, pageSize int, opts ...rest.RequestOption) (*User, *rest.Response, error)
 
 	//@Post("/users")
-	CreateUser(ctx context.Context, user User, opts ...shoot.RequestOption) (*User, *shoot.Response, error)
+	CreateUser(ctx context.Context, user User, opts ...rest.RequestOption) (*User, *rest.Response, error)
 
 	//@Get("/download")
-	Download(ctx context.Context) (*shoot.StreamResponse, error)
+	Download(ctx context.Context) (*rest.StreamResponse, error)
 }
 
 func Example() error {
-	client := shoot.NewRest[Client](
-		shoot.BaseURL("https://api.example.com"),
-		shoot.Timeout("3s"),
-		shoot.DefaultHeaders(map[string]string{"X-App": "example"}),
+	client := rest.New[Client](
+		rest.BaseURL("https://api.example.com"),
+		rest.Timeout("3s"),
+		rest.DefaultHeaders(map[string]string{"X-App": "example"}),
 	)
 
 	user, response, err := client.GetUser(
 		context.Background(),
 		"a/b", // 生成的客户端会对路径参数进行 URL 转义
 		20,
-		shoot.WithBearerToken("token"),
-		shoot.WithHeader("X-Request-ID", "request-123"),
-		shoot.WithQueryParam("locale", "zh-CN"),
-		shoot.WithTimeout(2*time.Second),
+		rest.WithBearerToken("token"),
+		rest.WithHeader("X-Request-ID", "request-123"),
+		rest.WithQueryParam("locale", "zh-CN"),
+		rest.WithTimeout(2*time.Second),
 	)
 	if err != nil {
 		return err
@@ -158,26 +180,37 @@ func Example() error {
 }
 ```
 
-声明接口后运行 `shoot rest`。生成的方法可以使用 `...shoot.RequestOption`
+声明接口后运行 `shoot rest`。生成的方法可以使用 `...rest.RequestOption`
 定制单次请求。该可变参数必须命名，建议放在参数列表末尾。可用选项包括：
 
 * `WithHeader`、`WithHeaders`、`WithBearerToken`、`WithBasicAuth`、
   `WithAccept`、`WithContentType` 和 `WithUserAgent`
 * `WithQueryParam` 和 `WithQueryParams`
 * `WithCookie` 和 `WithCookies`
-* `WithTimeout` 和 `WithDeadline`
+* 使用 `WithTimeout` 设置单次尝试的超时
 * `WithRetryCount`、`WithRetryWait`、`WithRetryStrategy`、
   `WithRetryCondition`、`WithAllowNonIdempotentRetry` 和
   `WithoutDefaultRetryConditions`
-* 使用 `WithRequestModifier` 自定义修改请求
+* 使用 `WithRequestModifier` 自定义修改 `rest.Request`
+
+没有传入 `rest.Adapter` 时，`rest.New` 使用 `rest.NewStdClient(nil)`。默认实现
+位于 `rest` 主包内并使用 `net/http`。可以传入配置好的标准库客户端，或者通过
+`rest.Adapter` 选择其他运行时：
+
+```go
+client := rest.New[Client](
+	rest.Adapter(rest.NewStdClient(&http.Client{})),
+	rest.BaseURL("https://api.example.com"),
+)
+```
 
 请求选项的优先级高于生成器默认值、客户端级默认请求头和 `@headers` 指令。
-`shoot.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 和
-`WithDeadline` 限制整次调用，包括重试以及重试之间的等待。`WithTimeout`
-传入非正时长，可为该次请求禁用客户端级的单次尝试超时。
+`rest.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 限制整次调用，
+包括重试以及重试之间的等待。`WithTimeout` 传入非正时长，可为该次请求禁用
+客户端级的单次尝试超时。
 
-`shoot.WithRetry` 设置客户端级策略。`RetryConfig.Count` 是额外尝试次数。
-重试发生在 `http.Client.Do` 之外。默认只重试幂等方法，条件是临时网络错误、
+`rest.Retry` 设置客户端级策略。`RetryPolicy.Count` 是额外尝试次数。
+重试发生在所选客户端适配器之外。默认只重试幂等方法，条件是临时网络错误、
 单次尝试超时、HTTP 429，以及除 501 以外的 HTTP 500 及以上。POST 和 PATCH
 只有在策略或该次请求允许时才会重试。429 和 503 上的 `Retry-After` 会覆盖退避。
 默认退避是带抖动的有上限指数延迟。
@@ -186,10 +219,17 @@ func Example() error {
 会成为查询参数，查询参数 map 的键必须是字符串。`POST`、`PUT` 和 `PATCH`
 最多接受一个非路径参数作为请求体，也允许没有请求体。
 
-`*shoot.Response` 会缓存并关闭响应体。HTTP 失败响应仍会返回；声明了结果类型时，
-客户端也会尝试解码其响应体。可通过 `IsSuccess`、`IsFailure`、`StatusCode`、
-`Body` 或 `String` 检查响应。`*shoot.StreamResponse` 会保持响应体打开，调用方
-必须负责关闭。
+`*rest.Response` 会缓存并关闭响应体。HTTP 失败响应仍会返回。`error` 表示传输失败、
+响应超限，或 JSON 无法解码。只声明一个结果模型时，2xx 和非 2xx 的 JSON 都写入它。
+声明两个结果模型时，第一个接收 2xx JSON，第二个接收其他状态码的 JSON。是否为 JSON
+由响应的 `Content-Type` 决定：`application/json`、`text/json`，以及以 `+json` 结尾的类型；
+`charset` 这类参数会被忽略。空 body 和非 JSON body 留在响应上。一个模型时返回零值；
+两个模型时，非 JSON 的失败响应把两个模型都返回 nil。可通过 `IsSuccess`、`IsFailure`、
+`StatusCode`、`Body` 字段、`Bytes` 或 `String` 检查响应。`*rest.StreamResponse`
+会保持响应体打开并且不解码，调用方必须负责关闭。客户端级默认大小限制只用于
+缓冲响应；为流式请求显式传入 `WithMaxResponseBytes` 或 `WithMaxResponseSize`
+时，会在读取过程中限制大小，超限由 `Body.Read` 返回
+`*rest.MaxResponseBytesError`。
 
 ## 生成文件示例3:
 ```go

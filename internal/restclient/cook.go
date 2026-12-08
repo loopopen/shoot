@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/loopopen/shoot/internal/shoot"
 	"github.com/loopopen/shoot/internal/tools/logx"
 )
 
@@ -27,10 +28,8 @@ func (g *Generator) cookClient(typeName string) {
 	g.data.IsParamPtrMap = make(map[string]map[string]bool)
 	g.data.BodyParamMap = make(map[string]string)
 	g.data.QueryDictMap = make(map[string]string)
-	g.data.ReturnResultMap = make(map[string]struct {
-		Type  string
-		IsPtr bool
-	})
+	g.data.ReturnResultMap = make(map[string]returnModel)
+	g.data.ReturnErrorMap = make(map[string]returnModel)
 	g.data.ErrReturnMap = make(map[string]string)
 	g.data.CtxParamMap = make(map[string]string)
 	g.data.RequestOptionsMap = make(map[string]string)
@@ -50,7 +49,7 @@ func (g *Generator) cookClient(typeName string) {
 			ts, _ := n.(*ast.TypeSpec)
 			iface, _ := ts.Type.(*ast.InterfaceType)
 			for _, field := range iface.Methods.List {
-				//shoot.RestClient[Client]
+				//rest.Client
 				//todo:
 				if len(field.Names) == 0 {
 					if field.Doc != nil {
@@ -67,7 +66,7 @@ func (g *Generator) cookClient(typeName string) {
 
 					doc := field.Doc.Text()
 					methodName := field.Names[0].Name
-					g.data.SigMap[methodName] = methodSignature(field) //full signature
+					g.data.SigMap[methodName] = g.generatedMethodSignature(field)
 					g.data.MethodHeadersMap[methodName] = parseHeaders(doc, g.flags.sign)
 
 					if field.Doc == nil {
@@ -131,48 +130,47 @@ func (g *Generator) cookClient(typeName string) {
 					if n < 2 {
 						logx.Fatalf("method %s should at least return response and error", methodName)
 					}
-					if n > 3 {
-						logx.Fatalf("method %s must not return more than three values", methodName)
+					if n > 4 {
+						logx.Fatalf("method %s must not return more than four values", methodName)
 					}
 
-					second2last := exprToString(ftype.Results.List[n-2].Type)
-					switch second2last {
-					case "*shoot.Response":
+					switch responseClassOf(g.Pkg().TypesInfo.TypeOf(ftype.Results.List[n-2].Type)) {
+					case responseWrapped:
 						g.data.ResponseMap[methodName] = true
-					case "*shoot.StreamResponse":
+					case responseStream:
 						g.data.StreamResponseMap[methodName] = true
-					case "*http.Response":
+					case responseRaw:
 						// Kept for source compatibility. New clients should return
-						// *shoot.Response so parsed bodies remain inspectable.
+						// *rest.Response so parsed bodies remain inspectable.
 					default:
-						logx.Fatalf("the second to last return value of method %s must be *shoot.Response, *shoot.StreamResponse, or *http.Response", methodName)
+						logx.Fatalf("the second to last return value of method %s must be *rest.Response, *rest.StreamResponse, or *http.Response", methodName)
 					}
-					last := exprToString(ftype.Results.List[n-1].Type)
-					if last != "error" {
+					if !isErrorType(g.Pkg().TypesInfo.TypeOf(ftype.Results.List[n-1].Type)) {
 						logx.Fatalf("the last return value of method %s must be an error", methodName)
 					}
 
-					if n == 3 {
+					// Values before the response are models. One model is shared by
+					// success and failure. Two models split 2xx and every other status.
+					modelCount := n - 2
+					if modelCount > 0 {
 						if g.data.StreamResponseMap[methodName] {
-							logx.Fatalf("method %s cannot return a decoded result with *shoot.StreamResponse", methodName)
+							logx.Fatalf("method %s cannot return a decoded result with *rest.StreamResponse", methodName)
 						}
-						r := ftype.Results.List[0]
-						if len(r.Names) > 0 {
-							logx.Fatalf("method %s with named return list is not supported", methodName)
+						for i := 0; i < modelCount; i++ {
+							if len(ftype.Results.List[i].Names) > 0 {
+								logx.Fatalf("method %s with named return list is not supported", methodName)
+							}
 						}
-
-						name, isPtr := getReturnTypeName(r.Type)
-						g.data.ReturnResultMap[methodName] = struct {
-							Type  string
-							IsPtr bool
-						}{
-							Type:  name,
-							IsPtr: isPtr,
+						name, isPtr := getReturnTypeName(ftype.Results.List[0].Type)
+						g.data.ReturnResultMap[methodName] = returnModel{Type: name, IsPtr: isPtr}
+						if modelCount == 2 {
+							name, isPtr = getReturnTypeName(ftype.Results.List[1].Type)
+							g.data.ReturnErrorMap[methodName] = returnModel{Type: name, IsPtr: isPtr}
 						}
 					}
 					g.data.ErrReturnMap[methodName] = strings.Repeat("nil, ", n-1) + "err"
 					g.data.DefaultHeaders[methodName] = methodDefaultHeaders(
-						g.data.ReturnResultMap[methodName].Type != "",
+						g.data.ReturnResultMap[methodName].Type != "" || g.data.ReturnErrorMap[methodName].Type != "",
 						g.data.BodyParamMap[methodName] != "",
 					)
 
@@ -184,6 +182,53 @@ func (g *Generator) cookClient(typeName string) {
 	}
 }
 
+// responseClass is the kind of response result a REST method returns.
+type responseClass int
+
+const (
+	responseInvalid responseClass = iota
+	responseWrapped               // *rest.Response
+	responseStream                // *rest.StreamResponse
+	responseRaw                   // *http.Response
+)
+
+// responseClassOf classifies typ by identity.
+// Import names are irrelevant, and type aliases match their target.
+// A defined type is distinct even when its underlying type is the same.
+func responseClassOf(typ types.Type) responseClass {
+	if typ == nil {
+		return responseInvalid
+	}
+	ptr, ok := types.Unalias(typ).(*types.Pointer)
+	if !ok {
+		return responseInvalid
+	}
+	named, ok := types.Unalias(ptr.Elem()).(*types.Named)
+	if !ok || named.Obj() == nil || named.Obj().Pkg() == nil {
+		return responseInvalid
+	}
+	path, name := named.Obj().Pkg().Path(), named.Obj().Name()
+	switch {
+	case path == shoot.SelfPkgPath+"/rest" && name == "Response":
+		return responseWrapped
+	case path == shoot.SelfPkgPath+"/rest" && name == "StreamResponse":
+		return responseStream
+	case path == "net/http" && name == "Response":
+		return responseRaw
+	default:
+		return responseInvalid
+	}
+}
+
+// isErrorType reports whether typ is the predeclared error type.
+// An alias of error matches; a defined error type does not.
+func isErrorType(typ types.Type) bool {
+	if typ == nil {
+		return false
+	}
+	return types.Identical(typ, types.Universe.Lookup("error").Type())
+}
+
 func exprToString(expr ast.Expr) string {
 	var buf bytes.Buffer
 	err := printer.Fprint(&buf, token.NewFileSet(), expr)
@@ -191,6 +236,45 @@ func exprToString(expr ast.Expr) string {
 		logx.Fatalf("print expr: %s", err)
 	}
 	return buf.String()
+}
+
+// generatedMethodSignature is the method signature copied into the generated
+// client. The rest package is always spelled shootrest, matching the import
+// in the template, whatever local name the source file used.
+func (g *Generator) generatedMethodSignature(method *ast.Field) string {
+	sig := methodSignature(method)
+	ftype, ok := method.Type.(*ast.FuncType)
+	if !ok {
+		return sig
+	}
+	seen := map[string]bool{}
+	ast.Inspect(ftype, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		ident, ok := sel.X.(*ast.Ident)
+		if !ok || seen[ident.Name] {
+			return true
+		}
+		pkgName, ok := g.Pkg().TypesInfo.Uses[ident].(*types.PkgName)
+		if !ok || pkgName.Imported() == nil || pkgName.Imported().Path() != shoot.SelfPkgPath+"/rest" {
+			return true
+		}
+		seen[ident.Name] = true
+		if ident.Name != "shootrest" {
+			sig = replacePkgQualifier(sig, ident.Name, "shootrest")
+		}
+		return true
+	})
+	return sig
+}
+
+// replacePkgQualifier rewrites a package selector prefix.
+// A name that only ends with the qualifier, such as shootrest, is left alone.
+func replacePkgQualifier(sig, from, to string) string {
+	re := regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(from) + `\.`)
+	return re.ReplaceAllString(sig, "${1}"+to+".")
 }
 
 func methodSignature(method *ast.Field) string {
@@ -333,12 +417,12 @@ type fieldInfo struct {
 	IsPtr      bool
 	Ignored    bool
 	GoType     types.Type
-	Rest       restTag
+	Query      queryTag
 }
 
-// restTag is the parsed rest struct tag. "-" ignores the field.
+// queryTag is the parsed query struct tag. "-" ignores the field.
 // The other options encode a query value; they do not validate it.
-type restTag struct {
+type queryTag struct {
 	Alias      string
 	Ignored    bool
 	OmitEmpty  bool
@@ -424,27 +508,27 @@ type restTag struct {
 // }
 
 func parseFieldAlias(tag string) string {
-	parsed, err := parseRestTag(tag)
+	parsed, err := parseQueryTag(tag)
 	if err != nil {
 		return ""
 	}
 	return parsed.Alias
 }
 
-// parseRestTag reads a rest struct tag.
-// `rest:"-"` ignores the field and cannot be combined with other options.
+// parseQueryTag reads a query struct tag.
+// `query:"-"` ignores the field and cannot be combined with other options.
 // Options are comma-separated. A bare word is a flag; key=value carries a value.
-func parseRestTag(tag string) (restTag, error) {
+func parseQueryTag(tag string) (queryTag, error) {
 	t := reflect.StructTag(strings.Trim(tag, "`"))
-	value := t.Get("rest")
+	value := t.Get("query")
 	if value == "" {
-		return restTag{}, nil
+		return queryTag{}, nil
 	}
 	if value == "-" {
-		return restTag{Ignored: true}, nil
+		return queryTag{Ignored: true}, nil
 	}
 
-	var parsed restTag
+	var parsed queryTag
 	timeModes := 0
 	for _, part := range strings.Split(value, ",") {
 		part = strings.TrimSpace(part)
@@ -452,97 +536,97 @@ func parseRestTag(tag string) (restTag, error) {
 			continue
 		}
 		if part == "-" {
-			return restTag{}, fmt.Errorf("rest:%q cannot be combined with other options", "-")
+			return queryTag{}, fmt.Errorf("query:%q cannot be combined with other options", "-")
 		}
 		key, val, hasValue := strings.Cut(part, "=")
 		key = strings.TrimSpace(key)
 		switch key {
 		case "alias":
 			if !hasValue || val == "" {
-				return restTag{}, fmt.Errorf("rest option %q requires a value", key)
+				return queryTag{}, fmt.Errorf("query option %q requires a value", key)
 			}
 			parsed.Alias = val
 		case "dateformat":
 			if !hasValue || val == "" {
-				return restTag{}, fmt.Errorf("rest option %q requires a value", key)
+				return queryTag{}, fmt.Errorf("query option %q requires a value", key)
 			}
 			parsed.DateFormat = val
 			timeModes++
 		case "omitempty":
-			if err := rejectRestFlagValue(key, hasValue); err != nil {
-				return restTag{}, err
+			if err := rejectQueryFlagValue(key, hasValue); err != nil {
+				return queryTag{}, err
 			}
 			parsed.OmitEmpty = true
 		case "unix":
-			if err := rejectRestFlagValue(key, hasValue); err != nil {
-				return restTag{}, err
+			if err := rejectQueryFlagValue(key, hasValue); err != nil {
+				return queryTag{}, err
 			}
 			parsed.Unix = true
 			timeModes++
 		case "unixmilli":
-			if err := rejectRestFlagValue(key, hasValue); err != nil {
-				return restTag{}, err
+			if err := rejectQueryFlagValue(key, hasValue); err != nil {
+				return queryTag{}, err
 			}
 			parsed.UnixMilli = true
 			timeModes++
 		case "utc":
-			if err := rejectRestFlagValue(key, hasValue); err != nil {
-				return restTag{}, err
+			if err := rejectQueryFlagValue(key, hasValue); err != nil {
+				return queryTag{}, err
 			}
 			parsed.UTC = true
 		case "csv":
-			if err := rejectRestFlagValue(key, hasValue); err != nil {
-				return restTag{}, err
+			if err := rejectQueryFlagValue(key, hasValue); err != nil {
+				return queryTag{}, err
 			}
 			parsed.CSV = true
 		default:
-			return restTag{}, fmt.Errorf("unknown rest option %q", key)
+			return queryTag{}, fmt.Errorf("unknown query option %q", key)
 		}
 	}
 	if timeModes > 1 {
-		return restTag{}, fmt.Errorf("dateformat, unix, and unixmilli cannot be combined")
+		return queryTag{}, fmt.Errorf("dateformat, unix, and unixmilli cannot be combined")
 	}
 	if parsed.UTC && timeModes == 0 {
-		return restTag{}, fmt.Errorf("utc requires dateformat, unix, or unixmilli")
+		return queryTag{}, fmt.Errorf("utc requires dateformat, unix, or unixmilli")
 	}
 	return parsed, nil
 }
 
-func rejectRestFlagValue(key string, hasValue bool) error {
+func rejectQueryFlagValue(key string, hasValue bool) error {
 	if hasValue {
-		return fmt.Errorf("rest option %q does not take a value", key)
+		return fmt.Errorf("query option %q does not take a value", key)
 	}
 	return nil
 }
 
-// queryOptLiteral is the Go expression for shoot.QueryOpt, or "" when the
-// field keeps the plain query_.Set encoding. Slices and arrays always use
+// queryOptLiteral is the Go expression for *shootquery.Option, or "" when the
+// field keeps the plain Query.Set encoding. Slices and arrays always use
 // SetQuery so elements are repeated instead of printed as one value.
-func (t restTag) queryOptLiteral(list bool) string {
+func (t queryTag) queryOptLiteral(list bool) string {
 	if !t.OmitEmpty && t.DateFormat == "" && !t.Unix && !t.UnixMilli && !t.UTC && !t.CSV && !list {
 		return ""
 	}
-	var parts []string
+	var opts []string
 	if t.DateFormat != "" {
-		parts = append(parts, "DateFormat: "+strconv.Quote(t.DateFormat))
+		opts = append(opts, "shootquery.DateFormat("+strconv.Quote(t.DateFormat)+")")
 	}
 	if t.Unix {
-		parts = append(parts, "Unix: true")
+		opts = append(opts, "shootquery.Unix(true)")
 	}
 	if t.UnixMilli {
-		parts = append(parts, "UnixMilli: true")
+		opts = append(opts, "shootquery.UnixMilli(true)")
 	}
 	if t.UTC {
-		parts = append(parts, "UTC: true")
+		opts = append(opts, "shootquery.Utc(true)")
 	}
 	if t.CSV {
-		parts = append(parts, "CSV: true")
+		opts = append(opts, "shootquery.Csv(true)")
 	}
 	if t.OmitEmpty {
-		parts = append(parts, "OmitEmpty: true")
+		opts = append(opts, "shootquery.OmitEmpty(true)")
 	}
-	if len(parts) == 0 {
-		return "shoot.QueryOpt{}"
+	if len(opts) == 0 {
+		return "new(shootquery.Option)"
 	}
-	return "shoot.QueryOpt{" + strings.Join(parts, ", ") + "}"
+	return "new(shootquery.Option).With(" + strings.Join(opts, ", ") + ")"
 }

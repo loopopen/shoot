@@ -3,7 +3,7 @@ package shoot
 const (
 	Shoot = "shoot"
 
-	Version     = "v1.1.1"
+	Version     = "v1.3.0-beta.4"
 	SelfPkgPath = "github.com/loopopen/shoot"
 )
 

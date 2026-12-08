@@ -139,18 +139,15 @@ func TestTemplateDefaultHeaders(t *testing.T) {
 	data.SetPackageName("client")
 	data.MethodList = []string{"Get", "Set", "Download"}
 	data.SigMap = map[string]string{
-		"Get":      "Get(ctx context.Context) (*KV, *shoot.Response, error)",
-		"Set":      "Set(ctx context.Context, kv *KV) (*shoot.Response, error)",
-		"Download": "Download(ctx context.Context) (*shoot.StreamResponse, error)",
+		"Get":      "Get(ctx context.Context) (*KV, *shootrest.Response, error)",
+		"Set":      "Set(ctx context.Context, kv *KV) (*shootrest.Response, error)",
+		"Download": "Download(ctx context.Context) (*shootrest.StreamResponse, error)",
 	}
 	data.HTTPMethodMap = map[string]string{"Get": "GET", "Set": "POST", "Download": "GET"}
 	data.PathMap = map[string]string{"Get": "/get", "Set": "/set", "Download": "/download"}
 	data.BodyHTTPMethods = []string{"POST", "PUT", "PATCH"}
 	data.BodyParamMap = map[string]string{"Set": "kv"}
-	data.ReturnResultMap = map[string]struct {
-		Type  string
-		IsPtr bool
-	}{"Get": {Type: "*KV", IsPtr: true}}
+	data.ReturnResultMap = map[string]returnModel{"Get": {Type: "*KV", IsPtr: true}}
 	data.DefaultHeaders = map[string]map[string]string{
 		"Get": methodDefaultHeaders(true, false),
 		"Set": methodDefaultHeaders(false, true),
@@ -197,10 +194,10 @@ func TestTemplateDefaultHeaders(t *testing.T) {
 	if !strings.Contains(download, `req_.Header.Set("Content-Type", "application/zip")`) {
 		t.Fatalf("Download missing explicit Content-Type:\n%s", download)
 	}
-	if !strings.Contains(download, "middleware.SkipDefaultResponseLimit(req_.Context())") {
+	if !strings.Contains(download, "req_.Stream = true") || strings.Contains(download, "req_.MaxResponseBytes =") {
 		t.Fatalf("Download missing response-limit exemption:\n%s", download)
 	}
-	if strings.Contains(get, "SkipDefaultResponseLimit") || strings.Contains(set, "SkipDefaultResponseLimit") {
+	if !strings.Contains(get, "req_.MaxResponseBytes = _c.maxResponseBytes") || !strings.Contains(set, "req_.MaxResponseBytes = _c.maxResponseBytes") {
 		t.Fatalf("non-stream method exempts the response limit:\nget:\n%s\nset:\n%s", get, set)
 	}
 	assertNoBlankLinesInFunctions(t, src)
@@ -227,31 +224,26 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 		},
 	}).Parse(tmplTxt))
 
-	result := func(typ string, ptr bool) struct {
-		Type  string
-		IsPtr bool
-	} {
-		return struct {
-			Type  string
-			IsPtr bool
-		}{Type: typ, IsPtr: ptr}
+	result := func(typ string, ptr bool) returnModel {
+		return returnModel{Type: typ, IsPtr: ptr}
 	}
 
 	data := NewTmplData("shoot rest -type=Client", "test")
 	data.SetTypeName("Client")
 	data.SetPackageName("client")
-	data.MethodList = []string{"GetUser", "QueryDict", "Raw", "Values"}
+	data.MethodList = []string{"GetUser", "QueryDict", "Raw", "Values", "Failed"}
 	data.SigMap = map[string]string{
-		"GetUser":   "GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *shoot.Response, error)",
-		"QueryDict": "QueryDict(ctx context.Context, params *map[string]string) (*QueryUsersResp, *shoot.Response, error)",
+		"GetUser":   "GetUser(ctx context.Context, userID string, pageSize int, pageIdx *int) (*User, *shootrest.Response, error)",
+		"QueryDict": "QueryDict(ctx context.Context, params *map[string]string) (*QueryUsersResp, *shootrest.Response, error)",
 		"Raw":       "Raw(ctx context.Context) (*http.Response, error)",
-		"Values":    "Values(ctx context.Context, req QueryReq) ([]User, *shoot.Response, error)",
+		"Values":    "Values(ctx context.Context, req QueryReq) ([]User, *shootrest.Response, error)",
+		"Failed":    "Failed(ctx context.Context, userID string) (*User, *APIError, *shootrest.Response, error)",
 	}
 	data.HTTPMethodMap = map[string]string{
-		"GetUser": "GET", "QueryDict": "GET", "Raw": "GET", "Values": "GET",
+		"GetUser": "GET", "QueryDict": "GET", "Raw": "GET", "Values": "GET", "Failed": "GET",
 	}
 	data.PathMap = map[string]string{
-		"GetUser": "/users/{id}", "QueryDict": "/users", "Raw": "/raw", "Values": "/users",
+		"GetUser": "/users/{id}", "QueryDict": "/users", "Raw": "/raw", "Values": "/users", "Failed": "/users/{id}",
 	}
 	data.BodyHTTPMethods = []string{"POST", "PUT", "PATCH"}
 	data.PathParamsMap = map[string][]string{"GetUser": {"userID"}}
@@ -261,24 +253,27 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	data.QueryParamsMap = map[string][]string{"GetUser": {"pageSize", "pageIdx"}, "Values": {"req"}}
 	data.IsParamPtrMap = map[string]map[string]bool{"GetUser": {"pageIdx": true}, "QueryDict": {"params": true}}
 	data.QueryDictMap = map[string]string{"QueryDict": "params"}
-	data.ReturnResultMap = map[string]struct {
-		Type  string
-		IsPtr bool
-	}{
-		"GetUser":   result("*User", true),
-		"QueryDict": result("*QueryUsersResp", true),
+	data.ReturnResultMap = map[string]returnModel{
+		"GetUser":   result("User", true),
+		"QueryDict": result("QueryUsersResp", true),
 		"Values":    result("[]User", false),
+		"Failed":    result("User", true),
+	}
+	data.ReturnErrorMap = map[string]returnModel{
+		"Failed": result("APIError", true),
 	}
 	data.DefaultHeaders = map[string]map[string]string{
 		"GetUser":   methodDefaultHeaders(true, false),
 		"QueryDict": methodDefaultHeaders(true, false),
 		"Values":    methodDefaultHeaders(true, false),
+		"Failed":    methodDefaultHeaders(true, false),
 	}
-	data.ResponseMap = map[string]bool{"GetUser": true, "QueryDict": true, "Values": true}
+	data.ResponseMap = map[string]bool{"GetUser": true, "QueryDict": true, "Values": true, "Failed": true}
 	data.ErrReturnMap = map[string]string{
 		"GetUser": "nil, nil, err", "QueryDict": "nil, nil, err", "Raw": "nil, err", "Values": "nil, nil, err",
+		"Failed": "nil, nil, nil, err",
 	}
-	data.CtxParamMap = map[string]string{"GetUser": "ctx", "QueryDict": "ctx", "Raw": "ctx", "Values": "ctx"}
+	data.CtxParamMap = map[string]string{"GetUser": "ctx", "QueryDict": "ctx", "Raw": "ctx", "Values": "ctx", "Failed": "ctx"}
 	data.StaticHeaders = map[string]string{"Tenant-Id": "123"}
 	data.MethodHeadersMap = map[string]map[string]string{}
 	data.RequestOptionsMap = map[string]string{}
@@ -304,12 +299,12 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	for _, line := range []string{
 		`path_ := "/users/{id}"`,
 		`path_ = strings.Replace(path_, "{id}", url.PathEscape(fmt.Sprint(userID)), 1)`,
-		`query_.Set("size", fmt.Sprintf("%v", pageSize))`,
+		`req_.Query.Set("size", fmt.Sprintf("%v", pageSize))`,
 		`if pageIdx != nil {`,
-		`query_.Set("page_idx", fmt.Sprintf("%v", *pageIdx))`,
+		`req_.Query.Set("page_idx", fmt.Sprintf("%v", *pageIdx))`,
 		`req_.Header.Set("Accept", "application/json")`,
 		`req_.Header.Set("Tenant-Id", "123")`,
-		`return &r_, response_, nil`,
+		`return &r_, r__, nil`,
 	} {
 		if !strings.Contains(getUser, line) {
 			t.Fatalf("GetUser missing %s\n%s", line, getUser)
@@ -325,14 +320,34 @@ func TestTemplateFunctionsStayCompact(t *testing.T) {
 	}
 
 	rawFn := methodSrc(t, src, "Raw")
-	if !strings.Contains(rawFn, "resp_.Body = io.NopCloser(bytes.NewReader(responseBody_))") ||
+	if !strings.Contains(rawFn, "r__.Body = io.NopCloser(bytes.NewReader(resp_.Body))") ||
 		strings.Contains(rawFn, `Header.Set("Accept"`) {
 		t.Fatalf("Raw response:\n%s", rawFn)
 	}
 
 	values := methodSrc(t, src, "Values")
-	if !strings.Contains(values, "return r_, response_, nil") || strings.Contains(values, "return &r_") {
+	if !strings.Contains(values, "return r_, r__, nil") || strings.Contains(values, "return &r_") {
 		t.Fatalf("non-pointer result:\n%s", values)
+	}
+
+	failed := methodSrc(t, src, "Failed")
+	for _, line := range []string{
+		"var r_ User",
+		"var e_ APIError",
+		"req_.ErrorResult = &e_",
+		"return nil, nil, r__, err",
+		`if r__ != nil && !r__.IsSuccess() {`,
+		`if len(resp_.Body) > 0 && shootrest.JSONContentType(r__.Header().Get("Content-Type")) {`,
+		"return nil, &e_, r__, nil",
+		"return nil, nil, r__, nil",
+		"return &r_, nil, r__, nil",
+	} {
+		if !strings.Contains(failed, line) {
+			t.Fatalf("Failed missing %s\n%s", line, failed)
+		}
+	}
+	if strings.Contains(getUser, "req_.ErrorResult =") {
+		t.Fatalf("shared result should leave ErrorResult unset:\n%s", getUser)
 	}
 }
 
@@ -376,54 +391,54 @@ func TestMethodDefaultHeaders(t *testing.T) {
 	}
 }
 
-func TestParseRestTag(t *testing.T) {
+func TestParseQueryTag(t *testing.T) {
 	tests := []struct {
 		tag     string
-		want    restTag
+		want    queryTag
 		wantErr string
 	}{
-		{tag: `rest:"-"`, want: restTag{Ignored: true}},
-		{tag: "`rest:\"-\"`", want: restTag{Ignored: true}},
-		{tag: `rest:"alias=lang,omitempty"`, want: restTag{Alias: "lang", OmitEmpty: true}},
-		{tag: `rest:"alias=page_size"`, want: restTag{Alias: "page_size"}},
-		{tag: `rest:"alias=pub_date,dateformat=2006-01-02,omitempty"`, want: restTag{Alias: "pub_date", DateFormat: "2006-01-02", OmitEmpty: true}},
-		{tag: `rest:"unixmilli,utc"`, want: restTag{UnixMilli: true, UTC: true}},
-		{tag: `rest:"csv"`, want: restTag{CSV: true}},
+		{tag: `query:"-"`, want: queryTag{Ignored: true}},
+		{tag: "`query:\"-\"`", want: queryTag{Ignored: true}},
+		{tag: `query:"alias=lang,omitempty"`, want: queryTag{Alias: "lang", OmitEmpty: true}},
+		{tag: `query:"alias=page_size"`, want: queryTag{Alias: "page_size"}},
+		{tag: `query:"alias=pub_date,dateformat=2006-01-02,omitempty"`, want: queryTag{Alias: "pub_date", DateFormat: "2006-01-02", OmitEmpty: true}},
+		{tag: `query:"unixmilli,utc"`, want: queryTag{UnixMilli: true, UTC: true}},
+		{tag: `query:"csv"`, want: queryTag{CSV: true}},
 		{tag: `json:"id"`},
 		{tag: ""},
-		{tag: `rest:"unknown=1"`, wantErr: `unknown rest option "unknown"`},
-		{tag: `rest:"dateformat=2006-01-02,unix"`, wantErr: "cannot be combined"},
-		{tag: `rest:"utc"`, wantErr: "utc requires"},
-		{tag: `rest:"-,omitempty"`, wantErr: "cannot be combined"},
-		{tag: `rest:"omitempty=true"`, wantErr: "does not take a value"},
+		{tag: `query:"unknown=1"`, wantErr: `unknown query option "unknown"`},
+		{tag: `query:"dateformat=2006-01-02,unix"`, wantErr: "cannot be combined"},
+		{tag: `query:"utc"`, wantErr: "utc requires"},
+		{tag: `query:"-,omitempty"`, wantErr: "cannot be combined"},
+		{tag: `query:"omitempty=true"`, wantErr: "does not take a value"},
 	}
 	for _, tt := range tests {
-		got, err := parseRestTag(tt.tag)
+		got, err := parseQueryTag(tt.tag)
 		if tt.wantErr != "" {
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("parseRestTag(%q) error = %v, want %q", tt.tag, err, tt.wantErr)
+				t.Fatalf("parseQueryTag(%q) error = %v, want %q", tt.tag, err, tt.wantErr)
 			}
 			continue
 		}
 		if err != nil {
-			t.Fatalf("parseRestTag(%q): %v", tt.tag, err)
+			t.Fatalf("parseQueryTag(%q): %v", tt.tag, err)
 		}
 		if got != tt.want {
-			t.Fatalf("parseRestTag(%q) = %+v, want %+v", tt.tag, got, tt.want)
+			t.Fatalf("parseQueryTag(%q) = %+v, want %+v", tt.tag, got, tt.want)
 		}
 	}
 }
 
-func TestHandleStructSkipsRestDash(t *testing.T) {
+func TestHandleStructSkipsQueryDash(t *testing.T) {
 	pkg := types.NewPackage("example.com/books", "books")
 	st := types.NewStruct([]*types.Var{
 		types.NewField(token.NoPos, pkg, "PageSize", types.Typ[types.Int], false),
 		types.NewField(token.NoPos, pkg, "Ignore", types.Typ[types.String], false),
 		types.NewField(token.NoPos, pkg, "language", types.Typ[types.String], false),
 	}, []string{
-		`rest:"alias=page_size"`,
-		`rest:"-"`,
-		`rest:"alias=lang,omitempty"`,
+		`query:"alias=page_size"`,
+		`query:"-"`,
+		`query:"alias=lang,omitempty"`,
 	})
 
 	g := &Generator{data: NewTmplData("test", "test")}
@@ -449,7 +464,7 @@ func TestHandleStructSkipsRestDash(t *testing.T) {
 	if _, ok := g.data.AliasMap["QueryBooks"]["req.Ignore"]; ok {
 		t.Fatal("ignored field was given a query alias")
 	}
-	if lit := g.data.QueryOptMap["QueryBooks"]["req.Language()"]; lit != "shoot.QueryOpt{OmitEmpty: true}" {
+	if lit := g.data.QueryOptMap["QueryBooks"]["req.Language()"]; lit != "new(shootquery.Option).With(shootquery.OmitEmpty(true))" {
 		t.Fatalf("language encoding = %q", lit)
 	}
 	if _, ok := g.data.QueryOptMap["QueryBooks"]["req.PageSize"]; ok {
@@ -465,9 +480,9 @@ func TestHandleStructQueryEncoding(t *testing.T) {
 		types.NewField(token.NoPos, pkg, "IDs", types.NewSlice(types.Typ[types.String]), false),
 		types.NewField(token.NoPos, pkg, "When", types.NewPointer(timeType), false),
 	}, []string{
-		`rest:"dateformat=2006-01-02,omitempty"`,
-		`rest:"csv"`,
-		`rest:"unix,utc"`,
+		`query:"dateformat=2006-01-02,omitempty"`,
+		`query:"csv"`,
+		`query:"unix,utc"`,
 	})
 	g := newQueryGenerator()
 	if err := g.handleStruct(st, ast.NewIdent("req"), "Search"); err != nil {
@@ -475,9 +490,9 @@ func TestHandleStructQueryEncoding(t *testing.T) {
 	}
 	got := g.data.QueryOptMap["Search"]
 	want := map[string]string{
-		"req.PubDate": `shoot.QueryOpt{DateFormat: "2006-01-02", OmitEmpty: true}`,
-		"req.IDs":     "shoot.QueryOpt{CSV: true}",
-		"req.When":    "shoot.QueryOpt{Unix: true, UTC: true}",
+		"req.PubDate": `new(shootquery.Option).With(shootquery.DateFormat("2006-01-02"), shootquery.OmitEmpty(true))`,
+		"req.IDs":     "new(shootquery.Option).With(shootquery.Csv(true))",
+		"req.When":    "new(shootquery.Option).With(shootquery.Unix(true), shootquery.Utc(true))",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("encoding = %#v, want %#v", got, want)
@@ -488,8 +503,8 @@ func TestHandleStructQueryEncoding(t *testing.T) {
 		typ  types.Type
 		tag  string
 	}{
-		{name: "date on string", typ: types.Typ[types.String], tag: `rest:"dateformat=2006-01-02"`},
-		{name: "csv on int", typ: types.Typ[types.Int], tag: `rest:"csv"`},
+		{name: "date on string", typ: types.Typ[types.String], tag: `query:"dateformat=2006-01-02"`},
+		{name: "csv on int", typ: types.Typ[types.Int], tag: `query:"csv"`},
 	}
 	for _, tt := range bad {
 		t.Run(tt.name, func(t *testing.T) {
@@ -529,7 +544,7 @@ func TestTemplateQueryEncoding(t *testing.T) {
 	data.SetTypeName("Client")
 	data.SetPackageName("client")
 	data.MethodList = []string{"Search"}
-	data.SigMap = map[string]string{"Search": "Search(ctx context.Context, req SearchReq) (*shoot.Response, error)"}
+	data.SigMap = map[string]string{"Search": "Search(ctx context.Context, req SearchReq) (*shootrest.Response, error)"}
 	data.HTTPMethodMap = map[string]string{"Search": "GET"}
 	data.PathMap = map[string]string{"Search": "/search"}
 	data.BodyHTTPMethods = []string{"POST", "PUT", "PATCH"}
@@ -542,8 +557,8 @@ func TestTemplateQueryEncoding(t *testing.T) {
 	}}
 	data.IsParamPtrMap = map[string]map[string]bool{"Search": {"pageIdx": true}}
 	data.QueryOptMap = map[string]map[string]string{"Search": {
-		"req.Language()": "shoot.QueryOpt{OmitEmpty: true}",
-		"req.IDs":        "shoot.QueryOpt{CSV: true}",
+		"req.Language()": "new(shootquery.Option).With(shootquery.OmitEmpty(true))",
+		"req.IDs":        "new(shootquery.Option).With(shootquery.Csv(true))",
 	}}
 	data.ErrReturnMap = map[string]string{"Search": "nil, err"}
 	data.DefaultHeaders = map[string]map[string]string{}
@@ -560,12 +575,12 @@ func TestTemplateQueryEncoding(t *testing.T) {
 	assertNoBlankLinesInFunctions(t, src)
 	body := methodSrc(t, src, "Search")
 	for _, line := range []string{
-		`if err := shoot.SetQuery(query_, "lang", req.Language(), shoot.QueryOpt{OmitEmpty: true}); err != nil {`,
+		`if err := shootquery.SetQuery(req_.Query, "lang", req.Language(), new(shootquery.Option).With(shootquery.OmitEmpty(true))); err != nil {`,
 		`return nil, err`,
-		`query_.Set("page_size", fmt.Sprintf("%v",req.PageSize))`,
+		`req_.Query.Set("page_size", fmt.Sprintf("%v", req.PageSize))`,
 		`if pageIdx != nil {`,
-		`query_.Set("page_idx", fmt.Sprintf("%v", *pageIdx))`,
-		`if err := shoot.SetQuery(query_, "id", req.IDs, shoot.QueryOpt{CSV: true}); err != nil {`,
+		`req_.Query.Set("page_idx", fmt.Sprintf("%v", *pageIdx))`,
+		`if err := shootquery.SetQuery(req_.Query, "id", req.IDs, new(shootquery.Option).With(shootquery.Csv(true))); err != nil {`,
 	} {
 		if !strings.Contains(body, line) {
 			t.Fatalf("Search missing %s\n%s", line, body)
@@ -586,6 +601,93 @@ func timeNamedType() types.Type {
 	pkg := types.NewPackage("time", "time")
 	obj := types.NewTypeName(token.NoPos, pkg, "Time", nil)
 	return types.NewNamed(obj, types.NewStruct(nil, nil), nil)
+}
+
+func TestResponseClassOfRespectsAlias(t *testing.T) {
+	restPkg := types.NewPackage("github.com/loopopen/shoot/rest", "rest")
+	response := namedType(restPkg, "Response")
+	stream := namedType(restPkg, "StreamResponse")
+	httpPkg := types.NewPackage("net/http", "http")
+	raw := namedType(httpPkg, "Response")
+	userPkg := types.NewPackage("example.com/app", "app")
+
+	aliasResponse := aliasType(userPkg, "Response", response)
+	aliasPtr := aliasType(userPkg, "ResponsePtr", types.NewPointer(response))
+	aliasChain := aliasType(userPkg, "Resp", aliasResponse)
+	aliasStream := aliasType(userPkg, "Stream", stream)
+	aliasRaw := aliasType(userPkg, "Raw", types.NewPointer(raw))
+	defined := namedType(userPkg, "MyResponse")
+
+	tests := []struct {
+		name string
+		typ  types.Type
+		want responseClass
+	}{
+		{name: "pointer to rest.Response", typ: types.NewPointer(response), want: responseWrapped},
+		{name: "pointer to alias of Response", typ: types.NewPointer(aliasResponse), want: responseWrapped},
+		{name: "alias of *Response", typ: aliasPtr, want: responseWrapped},
+		{name: "alias chain", typ: types.NewPointer(aliasChain), want: responseWrapped},
+		{name: "pointer to StreamResponse", typ: types.NewPointer(stream), want: responseStream},
+		{name: "pointer to alias of StreamResponse", typ: types.NewPointer(aliasStream), want: responseStream},
+		{name: "pointer to http.Response", typ: types.NewPointer(raw), want: responseRaw},
+		{name: "alias of *http.Response", typ: aliasRaw, want: responseRaw},
+		{name: "defined type with the same shape", typ: types.NewPointer(defined), want: responseInvalid},
+		{name: "Response value", typ: response, want: responseInvalid},
+		{name: "nil", typ: nil, want: responseInvalid},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := responseClassOf(tt.typ); got != tt.want {
+				t.Fatalf("responseClassOf() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsErrorTypeRespectsAlias(t *testing.T) {
+	errType := types.Universe.Lookup("error").Type()
+	userPkg := types.NewPackage("example.com/app", "app")
+	alias := aliasType(userPkg, "Err", errType)
+	chain := aliasType(userPkg, "Failure", alias)
+	defined := types.NewNamed(types.NewTypeName(token.NoPos, userPkg, "MyError", nil), errType.Underlying(), nil)
+
+	if !isErrorType(errType) || !isErrorType(alias) || !isErrorType(chain) {
+		t.Fatal("error and aliases of error were rejected")
+	}
+	if isErrorType(defined) || isErrorType(nil) || isErrorType(types.Typ[types.String]) {
+		t.Fatal("a defined error type, nil, or string was accepted")
+	}
+}
+
+func TestReplacePkgQualifier(t *testing.T) {
+	sig := "Get(ctx context.Context, opts ...rest.RequestOption) (*KV, *rest.Response, error)"
+	got := replacePkgQualifier(sig, "rest", "shootrest")
+	want := "Get(ctx context.Context, opts ...shootrest.RequestOption) (*KV, *shootrest.Response, error)"
+	if got != want {
+		t.Fatalf("replacePkgQualifier() = %s, want %s", got, want)
+	}
+
+	aliased := "Get(opts ...shootrest.RequestOption) (*shootrest.Response, error)"
+	if got := replacePkgQualifier(aliased, "rest", "shootrest"); got != aliased {
+		t.Fatalf("shootrest qualifier was rewritten: %s", got)
+	}
+	if got := replacePkgQualifier("Parse(interest.Field)", "rest", "shootrest"); got != "Parse(interest.Field)" {
+		t.Fatalf("interest qualifier was rewritten: %s", got)
+	}
+	short := replacePkgQualifier("Get(r r.Response) (*r.StreamResponse, error)", "r", "shootrest")
+	if short != "Get(r shootrest.Response) (*shootrest.StreamResponse, error)" {
+		t.Fatalf("short alias qualifier = %s", short)
+	}
+}
+
+func namedType(pkg *types.Package, name string) *types.Named {
+	obj := types.NewTypeName(token.NoPos, pkg, name, nil)
+	return types.NewNamed(obj, types.NewStruct(nil, nil), nil)
+}
+
+func aliasType(pkg *types.Package, name string, rhs types.Type) *types.Alias {
+	obj := types.NewTypeName(token.NoPos, pkg, name, nil)
+	return types.NewAlias(obj, rhs)
 }
 
 func TestSetBodyParamNameRejectsAmbiguousBinding(t *testing.T) {

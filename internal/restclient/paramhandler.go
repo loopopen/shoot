@@ -52,7 +52,8 @@ func (g *Generator) isRequestOptionsParam(expr ast.Expr) bool {
 	if !ok || named.Obj().Pkg() == nil {
 		return false
 	}
-	return named.Obj().Pkg().Path() == shoot.SelfPkgPath && named.Obj().Name() == "RequestOption"
+	pkgPath := named.Obj().Pkg().Path()
+	return named.Obj().Name() == "RequestOption" && pkgPath == shoot.SelfPkgPath+"/rest"
 }
 
 func (g *Generator) handleSelectorExpr(paramType *ast.SelectorExpr, name *ast.Ident, methodName string) error {
@@ -75,7 +76,7 @@ func extractFieldsFromTypes(st *types.Struct) ([]fieldInfo, error) {
 		tag := st.Tag(i)
 
 		_, isPtr := f.Type().(*types.Pointer)
-		parsed, err := parseRestTag(tag)
+		parsed, err := parseQueryTag(tag)
 		if err != nil {
 			return nil, fmt.Errorf("field %s: %w", f.Name(), err)
 		}
@@ -89,7 +90,7 @@ func extractFieldsFromTypes(st *types.Struct) ([]fieldInfo, error) {
 			IsPtr:      isPtr,
 			Ignored:    parsed.Ignored,
 			GoType:     f.Type(),
-			Rest:       parsed,
+			Query:      parsed,
 		})
 	}
 	return fields, nil
@@ -115,7 +116,7 @@ func (g *Generator) handleStruct(st *types.Struct, name *ast.Ident, methodName s
 		if f.Ignored {
 			continue
 		}
-		if err := checkRestEncoding(f.Name, f.GoType, f.Rest); err != nil {
+		if err := checkQueryEncoding(f.Name, f.GoType, f.Query); err != nil {
 			return err
 		}
 		var key, value string
@@ -136,14 +137,14 @@ func (g *Generator) handleStruct(st *types.Struct, name *ast.Ident, methodName s
 		} else {
 			g.data.AliasMap[methodName][value] = key
 		}
-		if lit := f.Rest.queryOptLiteral(isQueryList(f.GoType)); lit != "" {
+		if lit := f.Query.queryOptLiteral(isQueryList(f.GoType)); lit != "" {
 			g.data.QueryOptMap[methodName][value] = lit
 		}
 	}
 	return nil
 }
 
-func checkRestEncoding(field string, typ types.Type, tag restTag) error {
+func checkQueryEncoding(field string, typ types.Type, tag queryTag) error {
 	elem, list := queryShape(typ)
 	if tag.CSV && !list {
 		return fmt.Errorf("field %s: csv requires a slice or array", field)
@@ -154,7 +155,7 @@ func checkRestEncoding(field string, typ types.Type, tag restTag) error {
 	return nil
 }
 
-func (t restTag) timeEncoded() bool {
+func (t queryTag) timeEncoded() bool {
 	return t.DateFormat != "" || t.Unix || t.UnixMilli || t.UTC
 }
 

@@ -9,7 +9,11 @@ import (
 	"github.com/loopopen/shoot/internal/shoot"
 )
 
+// SubCmd is the shoot subcommand name.
 const SubCmd = "rest"
+
+// Usage is the flag summary printed by shoot.
+const Usage = "[-sign=<prefix>] [-type=<Type> | -file=<GoFile>] [dir] [-sep] [-v]"
 
 //go:embed restclient.tmpl
 var tmplTxt string
@@ -91,8 +95,10 @@ func (g *Generator) testNode(typeName string, node ast.Node) bool {
 			continue
 		}
 		obj := named.Obj()
-		pkgPath := obj.Pkg().Path()
-		if pkgPath == shoot.SelfPkgPath && obj.Name() == "RestClient" {
+		if obj == nil || obj.Pkg() == nil {
+			continue
+		}
+		if obj.Pkg().Path() == shoot.SelfPkgPath+"/rest" && obj.Name() == "Client" {
 			return true
 		}
 	}
