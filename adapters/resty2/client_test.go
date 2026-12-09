@@ -20,6 +20,9 @@ func TestClientUsesRestyPipeline(t *testing.T) {
 		if r.Header.Get("X-Resty-Middleware") != "yes" {
 			t.Error("Resty request middleware did not run")
 		}
+		if got := r.Header.Values("X-Multi"); len(got) != 2 || got[0] != "one" || got[1] != "two" {
+			t.Errorf("multi-value header = %v", got)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"name":"response"}`)
 	}))
@@ -42,9 +45,12 @@ func TestClientUsesRestyPipeline(t *testing.T) {
 		Context: context.Background(),
 		Method:  http.MethodPost,
 		URL:     server.URL,
-		Header:  http.Header{"Content-Type": {"application/json"}},
-		Body:    payload{Name: "request"},
-		Result:  &result,
+		Header: http.Header{
+			"Content-Type": {"application/json"},
+			"X-Multi":      {"one", "two"},
+		},
+		Body:   payload{Name: "request"},
+		Result: &result,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +109,7 @@ func TestClientResponseLimit(t *testing.T) {
 		URL:              server.URL,
 		MaxResponseBytes: 4,
 	})
-	var limitErr *rest.MaxResponseBytesError
+	var limitErr *rest.ErrMaxResponseBytes
 	if !errors.As(err, &limitErr) || limitErr.Limit != 4 {
 		t.Fatalf("error = %v", err)
 	}
@@ -130,7 +136,7 @@ func TestClientStreamResponseLimit(t *testing.T) {
 	}
 	body, err := io.ReadAll(resp.RawResponse.Body)
 	_ = resp.RawResponse.Body.Close()
-	var limitErr *rest.MaxResponseBytesError
+	var limitErr *rest.ErrMaxResponseBytes
 	if !errors.As(err, &limitErr) || limitErr.Limit != 4 {
 		t.Fatalf("error = %v", err)
 	}

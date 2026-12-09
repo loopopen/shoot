@@ -271,7 +271,7 @@ the `Body` field, `Bytes`, or `String`. A `*rest.StreamResponse` leaves the body
 open and is not decoded, so the caller must close it. The client-level default
 size limit applies only to buffered responses. An explicit
 `WithMaxResponseBytes` or `WithMaxResponseSize` limits a stream while it is
-read; exceeding it returns `*rest.MaxResponseBytesError` from `Body.Read`.
+read; exceeding it returns `*rest.ErrMaxResponseBytes` from `Body.Read`.
 
 ## Mapper example:
 ```go
