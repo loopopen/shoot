@@ -222,6 +222,20 @@ client := rest.New[Client](
 )
 ```
 
+`adapters/resty3` is a separate module for Resty v3 (`resty.dev/v3`). It keeps
+the same pipeline behavior and uses v3 request and response middleware. Close
+the Resty client when the process shuts down:
+
+```go
+restyClient := resty.New()
+defer restyClient.Close()
+restyClient.SetDebug(true)
+client := rest.New[Client](
+	rest.Adapter(shootresty3.New(restyClient)),
+	rest.BaseURL("https://api.example.com"),
+)
+```
+
 The independent `adapters/req3` module does the same for Req, preserving its
 middleware, authentication, retries, debugging, tracing, automatic encoding
 and decoding, and transport behavior:
@@ -234,10 +248,13 @@ client := rest.New[Client](
 )
 ```
 
-Streaming calls use Resty's raw-response mode, so Resty response middleware is
-not run for those calls. Req streaming calls disable automatic body reads but
-still run Req response middleware. Shoot retries wrap the selected adapter;
-avoid also enabling adapter-level retries unless nested retries are intentional.
+Streaming calls through `adapters/resty2` use Resty's raw-response mode, so
+Resty v2 response middleware is not run for those calls. `adapters/resty3`
+disables automatic response parsing for streams; Resty v3 still runs user
+response middleware, while its built-in auto-parse middleware returns without
+reading the body. Req streaming calls disable automatic body reads but still
+run Req response middleware. Shoot retries wrap the selected adapter; avoid
+also enabling adapter-level retries unless nested retries are intentional.
 
 Request options take precedence over generated defaults, client-level default
 headers, and `@headers` instructions. `rest.Timeout` and `WithTimeout` bound

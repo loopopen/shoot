@@ -215,6 +215,20 @@ client := rest.New[Client](
 )
 ```
 
+`adapters/resty3` 是面向 Resty v3（`resty.dev/v3`）的独立模块。它保持同一条
+请求管线，并使用 v3 的 request middleware 和 response middleware。进程退出前
+关闭 Resty client：
+
+```go
+restyClient := resty.New()
+defer restyClient.Close()
+restyClient.SetDebug(true)
+client := rest.New[Client](
+	rest.Adapter(shootresty3.New(restyClient)),
+	rest.BaseURL("https://api.example.com"),
+)
+```
+
 独立的 `adapters/req3` 模块以相同方式接入 Req，并保留其 middleware、认证、
 重试、调试、trace、自动编解码和 transport 行为：
 
@@ -226,10 +240,12 @@ client := rest.New[Client](
 )
 ```
 
-流式调用使用 Resty 的原始响应模式，因此不会运行 Resty response middleware。
-Req 流式调用会禁用自动读取响应体，但仍会运行 Req response middleware。
-Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，否则不要同时开启适配器
-自身的重试。
+通过 `adapters/resty2` 发起的流式调用使用 Resty 的原始响应模式，因此不会运行
+Resty v2 的 response middleware。`adapters/resty3` 的流式调用会关闭自动解析；
+Resty v3 仍会运行用户注册的 response middleware，内置的自动解析 middleware
+会直接返回且不读取响应体。Req 流式调用会禁用自动读取响应体，但仍会运行 Req
+response middleware。Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，
+否则不要同时开启适配器自身的重试。
 
 请求选项的优先级高于生成器默认值、客户端级默认请求头和 `@headers` 指令。
 `rest.Timeout` 和 `WithTimeout` 限制单次尝试。调用方的 context 限制整次调用，
