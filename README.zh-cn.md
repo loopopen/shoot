@@ -256,7 +256,7 @@ Shoot 重试位于所选适配器之外；除非有意进行嵌套重试，否�
 会保持响应体打开并且不解码，调用方必须负责关闭。客户端级默认大小限制只用于
 缓冲响应；为流式请求显式传入 `WithMaxResponseBytes` 或 `WithMaxResponseSize`
 时，会在读取过程中限制大小，超限由 `Body.Read` 返回
-`*rest.MaxResponseBytesError`。
+`*rest.ErrMaxResponseBytes`。
 
 ## 生成文件示例3:
 ```go

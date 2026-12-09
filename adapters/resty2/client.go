@@ -53,9 +53,9 @@ func (c *Client) Do(req *rest.Request) (*rest.Response, error) {
 	}
 	restyReq := c.client.R().
 		SetContext(ctx).
-		SetHeaderMultiValues(req.Header).
 		SetQueryParamsFromValues(req.Query).
 		SetCookies(req.Cookies)
+	setHeaders(restyReq, req.Header)
 	if req.Body != nil {
 		restyReq.SetBody(req.Body)
 	}
@@ -73,7 +73,7 @@ func (c *Client) Do(req *rest.Request) (*rest.Response, error) {
 
 	resp, err := restyReq.Execute(req.Method, req.URL)
 	if responseLimit > 0 && errors.Is(err, resty.ErrResponseBodyTooLarge) {
-		err = &rest.MaxResponseBytesError{Limit: responseLimit}
+		err = &rest.ErrMaxResponseBytes{Limit: responseLimit}
 	}
 	if resp == nil {
 		return nil, err
@@ -99,6 +99,17 @@ func (c *Client) Do(req *rest.Request) (*rest.Response, error) {
 	return result, nil
 }
 
+func setHeaders(req *resty.Request, headers http.Header) {
+	for name, values := range headers {
+		// SetHeaderMultiValues joins values with a comma. Repeated header
+		// fields must stay as separate values.
+		req.Header.Del(name)
+		for _, value := range values {
+			req.Header.Add(name, value)
+		}
+	}
+}
+
 type limitedBody struct {
 	io.ReadCloser
 	reader io.Reader
@@ -109,7 +120,7 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
-		err = &rest.MaxResponseBytesError{Limit: b.limit}
+		err = &rest.ErrMaxResponseBytes{Limit: b.limit}
 	}
 	return n, err
 }
