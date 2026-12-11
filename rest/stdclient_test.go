@@ -58,7 +58,7 @@ func TestStdClientResponseLimit(t *testing.T) {
 		Header:           make(http.Header),
 		MaxResponseBytes: 4,
 	})
-	var limitErr *MaxResponseBytesError
+	var limitErr *ErrMaxResponseBytes
 	if !errors.As(err, &limitErr) || limitErr.Limit != 4 {
 		t.Fatalf("error = %v", err)
 	}
@@ -334,7 +334,7 @@ func TestStdClientStreamResponseLimit(t *testing.T) {
 	}
 	body, err := io.ReadAll(resp.RawResponse.Body)
 	_ = resp.RawResponse.Body.Close()
-	var limitErr *MaxResponseBytesError
+	var limitErr *ErrMaxResponseBytes
 	if !errors.As(err, &limitErr) || limitErr.Limit != 4 {
 		t.Fatalf("error = %v", err)
 	}
