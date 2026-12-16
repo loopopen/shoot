@@ -138,7 +138,7 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
-		err = &rest.MaxResponseBytesError{Limit: b.limit}
+		err = &rest.ErrMaxResponseBytes{Limit: b.limit}
 	}
 	return n, err
 }

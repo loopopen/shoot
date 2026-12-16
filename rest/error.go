@@ -2,12 +2,15 @@ package rest
 
 import "fmt"
 
-// MaxResponseBytesError reports that a response body exceeds its limit. For a
+// ErrMaxResponseBytes reports that a response body exceeds its limit. For a
 // streaming response, it is returned by Body.Read rather than by the request.
-type MaxResponseBytesError struct {
+type ErrMaxResponseBytes struct {
 	Limit int64
 }
 
-func (e *MaxResponseBytesError) Error() string {
+func (e *ErrMaxResponseBytes) Error() string {
 	return fmt.Sprintf("response body exceeds %d bytes", e.Limit)
 }
+
+// Deprecated: Use [ErrMaxResponseBytes].
+type MaxResponseBytesError = ErrMaxResponseBytes
