@@ -5,7 +5,7 @@ go 1.24.0
 tool github.com/loopopen/shoot/cmd/shoot
 
 require (
-	github.com/loopopen/shoot v1.3.0
+	github.com/loopopen/shoot v1.3.1
 	github.com/loopopen/shoot/adapters/resty3 v0.0.0
 	resty.dev/v3 v3.0.0-rc.4
 )
