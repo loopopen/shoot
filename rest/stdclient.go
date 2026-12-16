@@ -106,7 +106,7 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
-		err = &MaxResponseBytesError{Limit: b.limit}
+		err = &ErrMaxResponseBytes{Limit: b.limit}
 	}
 	return n, err
 }
@@ -138,14 +138,14 @@ func readBody(resp *http.Response, limit int64) ([]byte, error) {
 		return io.ReadAll(resp.Body)
 	}
 	if resp.ContentLength > limit {
-		return nil, &MaxResponseBytesError{Limit: limit}
+		return nil, &ErrMaxResponseBytes{Limit: limit}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return body, err
 	}
 	if int64(len(body)) > limit {
-		return body[:limit], &MaxResponseBytesError{Limit: limit}
+		return body[:limit], &ErrMaxResponseBytes{Limit: limit}
 	}
 	return body, nil
 }

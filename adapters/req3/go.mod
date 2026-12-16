@@ -4,7 +4,7 @@ go 1.24.0
 
 require (
 	github.com/imroc/req/v3 v3.58.0
-	github.com/loopopen/shoot v1.3.0
+	github.com/loopopen/shoot v1.3.1
 )
 
 require (
@@ -21,3 +21,5 @@ require (
 	golang.org/x/sys v0.39.0 // indirect
 	golang.org/x/text v0.32.0 // indirect
 )
+
+// replace github.com/loopopen/shoot => ../..
